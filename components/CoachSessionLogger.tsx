@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActiveSession, generateId } from './features/sessions/types';
 import { toast } from './ui';
 import * as DataService from '../services/dataService';
+import type { RecentSession } from '../services/dataService';
 import SessionDashboard from './features/sessions/SessionDashboard';
 import SessionSetupWizard from './features/sessions/SessionSetupWizard';
 import SessionFocusView from './features/sessions/SessionFocusView';
@@ -27,7 +28,11 @@ const CoachSessionLogger: React.FC = () => {
 
     const sessionConfirm = useConfirm();
 
-    const handleStartSession = async (studentId: string, routineId: string) => {
+    const handleStartSession = async (
+        studentId: string,
+        routineId: string,
+        previousSession?: RecentSession
+    ) => {
         try {
             await refreshExercises();
             const student = students.find(s => s.id === studentId);
@@ -38,6 +43,10 @@ const CoachSessionLogger: React.FC = () => {
                 toast.error("El alumno ya tiene una sesión activa.");
                 return;
             }
+
+            const previousSessionDate = previousSession
+                ? new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(previousSession.date)
+                : null;
 
             const initialExercises: import('../types').SessionExercise[] = routine
                 ? routine.exercises.map(re => {
@@ -56,12 +65,26 @@ const CoachSessionLogger: React.FC = () => {
                         notes: `Objetivo: ${re.sets} series x ${re.reps}`
                     };
                 }).filter(Boolean) as import('../types').SessionExercise[]
-                : [];
+                : previousSession
+                    ? previousSession.exercises.map(se => ({
+                        id: generateId(),
+                        exercise: se.exercise,
+                        sets: se.sets.map(() => ({
+                            id: generateId(),
+                            weight: 0,
+                            reps: 0,
+                            rpe: 0,
+                            completedAt: new Date()
+                        })),
+                        notes: `Basado en la sesión del ${previousSessionDate}`
+                    }))
+                    : [];
 
             const newSession: ActiveSession = {
                 internalId: generateId(),
                 student,
-                routineName: routine?.name || 'Entrenamiento Libre',
+                routineName: routine?.name
+                    || (previousSessionDate ? `Sesión del ${previousSessionDate}` : 'Entrenamiento Libre'),
                 startTime: new Date(),
                 exercises: initialExercises,
                 activeExerciseId: initialExercises[0]?.id || null,

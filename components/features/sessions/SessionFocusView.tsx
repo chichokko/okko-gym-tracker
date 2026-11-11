@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Exercise, SessionExercise, SetLog } from '../../../types';
 import { Button, Badge, IconButton, ExercisePickerModal, Drawer, Modal, LoadingSpinner } from '../../ui';
-import { Plus, ArrowLeft, PauseCircle, PlayCircle, RotateCcw, X, ClipboardClock } from 'lucide-react';
+import { Plus, ArrowLeft, PauseCircle, PlayCircle, RotateCcw, X, ClipboardClock, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { ActiveSession, formatTime, generateId } from './types';
 import { getLastSessionExerciseLogs, PreviousExerciseLog } from '../../../services/dataService';
 
@@ -31,6 +31,7 @@ const SessionFocusView: React.FC<SessionFocusViewProps> = ({
     const [previaOpen, setPreviaOpen] = useState(false);
     const [previaLoading, setPreviaLoading] = useState(false);
     const [previaData, setPreviaData] = useState<PreviousExerciseLog | null>(null);
+    const [dragIdx, setDragIdx] = useState<number | null>(null);
 
     const finishConfirm = useConfirm();
 
@@ -84,6 +85,19 @@ const SessionFocusView: React.FC<SessionFocusViewProps> = ({
                 ? (s.exercises.find(ex => ex.id !== exId)?.id || null)
                 : s.activeExerciseId
         }));
+    };
+
+    const handleMoveExercise = (fromIdx: number, toIdx: number) => {
+        if (fromIdx === toIdx || toIdx < 0) return;
+
+        onUpdateSession(s => {
+            if (fromIdx >= s.exercises.length || toIdx >= s.exercises.length) return s;
+
+            const exercises = [...s.exercises];
+            const [moved] = exercises.splice(fromIdx, 1);
+            exercises.splice(toIdx, 0, moved);
+            return { ...s, exercises };
+        });
     };
 
     const handleAddExercise = (exBase: Exercise) => {
@@ -167,23 +181,73 @@ const SessionFocusView: React.FC<SessionFocusViewProps> = ({
             <div className="flex-1 flex flex-col md:flex-row gap-6 overflow-hidden">
                 {/* Exercise List */}
                 <div className="md:w-2/5 xl:w-1/3 overflow-y-auto no-scrollbar space-y-2 pb-20 md:pb-0">
-                    {session.exercises.map(ex => (
+                    {session.exercises.length > 1 && (
+                        <div className="flex items-center gap-1 px-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            <GripVertical size={12} /> Arrastra o usa las flechas para reordenar
+                        </div>
+                    )}
+                    {session.exercises.map((ex, idx) => (
                         <div
                             key={ex.id}
+                            draggable
+                            onDragStart={(event) => {
+                                setDragIdx(idx);
+                                event.dataTransfer.effectAllowed = 'move';
+                                event.dataTransfer.setData('text/plain', ex.id);
+                            }}
+                            onDragOver={(event) => {
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = 'move';
+                            }}
+                            onDrop={(event) => {
+                                event.preventDefault();
+                                if (dragIdx !== null) handleMoveExercise(dragIdx, idx);
+                                setDragIdx(null);
+                            }}
+                            onDragEnd={() => setDragIdx(null)}
                             onClick={() => { setActiveExercise(ex.id); setDrawerOpen(true); }}
-                            className={`p-3 rounded-lg cursor-pointer border flex justify-between items-center group ${session.activeExerciseId === ex.id
-                                ? 'bg-white dark:bg-slate-800 border-blue-500 shadow-sm'
-                                : 'border-transparent hover:bg-white dark:hover:bg-slate-800'
+                            className={`p-3 rounded-lg cursor-pointer border flex justify-between items-center group transition-all ${dragIdx === idx
+                                ? 'opacity-50 border-dashed border-blue-400'
+                                : session.activeExerciseId === ex.id
+                                    ? 'bg-white dark:bg-slate-800 border-blue-500 shadow-sm'
+                                    : 'border-transparent hover:bg-white dark:hover:bg-slate-800'
                                 }`}
                         >
+                            <GripVertical size={16} className="text-slate-300 dark:text-slate-600 cursor-grab flex-shrink-0 mr-2" />
                             <div className="flex-1 min-w-0">
                                 <div className="font-bold text-sm truncate">{ex.exercise.name}</div>
                                 <div className="text-xs text-slate-500">
                                     {ex.sets.filter(s => s.weight > 0 || s.reps > 0).length} / {ex.sets.length} series
                                 </div>
                             </div>
-                            <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                            <div className="flex items-center gap-1 flex-shrink-0 ml-2">
                                 {session.activeExerciseId === ex.id && <div className="w-2 h-2 rounded-full bg-blue-500" />}
+                                <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity">
+                                    <button
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleMoveExercise(idx, idx - 1);
+                                        }}
+                                        disabled={idx === 0}
+                                        className="p-1 rounded text-slate-400 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-20 disabled:pointer-events-none"
+                                        title="Subir ejercicio"
+                                        aria-label={`Subir ${ex.exercise.name}`}
+                                    >
+                                        <ArrowUp size={14} />
+                                    </button>
+                                    <button
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleMoveExercise(idx, idx + 1);
+                                        }}
+                                        disabled={idx === session.exercises.length - 1}
+                                        className="p-1 rounded text-slate-400 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-20 disabled:pointer-events-none"
+                                        title="Bajar ejercicio"
+                                        aria-label={`Bajar ${ex.exercise.name}`}
+                                    >
+                                        <ArrowDown size={14} />
+                                    </button>
+                                </div>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); handleDeleteExercise(ex.id); }}
                                     className="p-1 rounded hover:bg-red-50 text-slate-400 hover:text-red-600"

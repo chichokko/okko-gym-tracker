@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
-import { User, Routine, Exercise, Session, SessionExercise, SetLog, UserRole } from '../types';
+import { User, Routine, Exercise, Session, SessionExercise, SetLog, UserRole, Planificacion } from '../types';
 import { enumToDb, dbToDisplay } from '../constants/exercise';
 
 // --- USUARIOS (PERSONA) ---
@@ -548,6 +548,75 @@ export const addRoutineToPlan = async (planId: string, routineId: string, orden?
   return true;
 };
 
+export const duplicatePlanificacion = async (plan: Planificacion): Promise<Planificacion | null> => {
+  let newPlanId: string | null = null;
+  const clonedRoutineIds: string[] = [];
+
+  try {
+    if (plan.studentId) {
+      throw new Error('Solo se pueden duplicar planificaciones sin alumno asignado');
+    }
+
+    const copy = await savePlanificacion({
+      ...plan,
+      id: '',
+      name: `${plan.name} (copia)`,
+      studentId: undefined,
+      activo: false,
+      createdAt: undefined,
+      days: []
+    });
+
+    if (!copy?.id) {
+      throw new Error('No se pudo crear la copia de la planificación');
+    }
+
+    newPlanId = copy.id;
+
+    const sortedDays = [...(plan.days || [])].sort(
+      (a, b) => (a.orden ?? 0) - (b.orden ?? 0)
+    );
+
+    for (const dayLine of sortedDays) {
+      if (!dayLine.routine) continue;
+
+      const routineCopy = await saveRoutine({
+        id: '',
+        name: dayLine.routine.name,
+        description: dayLine.routine.description,
+        exercises: dayLine.routine.exercises
+      });
+
+      if (!routineCopy?.id) {
+        throw new Error(`No se pudo duplicar el día "${dayLine.routine.name}"`);
+      }
+
+      clonedRoutineIds.push(routineCopy.id);
+
+      const linked = await addRoutineToPlan(copy.id, routineCopy.id, dayLine.orden);
+      if (!linked) {
+        throw new Error(`No se pudo vincular el día "${dayLine.routine.name}" a la copia`);
+      }
+    }
+
+    const allPlans = await getPlanificaciones();
+    return allPlans.find((p: Planificacion) => p.id === copy.id) || copy;
+  } catch (error) {
+    // Limpieza best-effort para no dejar copias parciales
+    if (newPlanId) {
+      await supabase.from('rutina_planificacion').delete().eq('planificacion_id', newPlanId);
+      if (clonedRoutineIds.length > 0) {
+        await supabase.from('rutina_ejercicio').delete().in('rutina_id', clonedRoutineIds);
+        await supabase.from('rutina').delete().in('id', clonedRoutineIds);
+      }
+      await supabase.from('planificacion').delete().eq('id', newPlanId);
+    }
+
+    await handleAuthError(error);
+    return null;
+  }
+};
+
 export const updateRoutineOrden = async (rutinaPlanificacionId: string, newOrden: number): Promise<boolean> => {
   const { error } = await supabase
     .from('rutina_planificacion')
@@ -1045,6 +1114,111 @@ export const getCompletedSessions = async (studentId?: string): Promise<Complete
       exercises
     };
   });
+};
+
+export interface RecentSession {
+  id: string;
+  date: Date;
+  exerciseCount: number;
+  totalSets: number;
+  totalVolume: number;
+  exercises: SessionExercise[];
+}
+
+export const getRecentCompletedSessions = async (
+  studentId: string,
+  limit = 8
+): Promise<RecentSession[]> => {
+  try {
+    const { data, error } = await supabase
+      .from('sesion')
+      .select(`
+        id,
+        fecha,
+        detalle_sesion (
+          id,
+          ejercicio_id,
+          nro_serie,
+          peso_kg,
+          reps_reales,
+          rpe,
+          ejercicio (*)
+        )
+      `)
+      .eq('alumno_id', studentId)
+      .eq('activo', false)
+      .order('fecha', { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      await handleAuthError(error);
+      return [];
+    }
+
+    return (data || []).map((s: any) => {
+      const details = [...(s.detalle_sesion || [])].sort((a: any, b: any) => {
+        const aId = Number(a.id);
+        const bId = Number(b.id);
+        if (Number.isFinite(aId) && Number.isFinite(bId)) return aId - bId;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+
+      const detailGroups = new Map<string, any[]>();
+      let totalVolume = 0;
+
+      details.forEach((d: any) => {
+        if (!d.ejercicio) return;
+
+        const exerciseId = d.ejercicio_id || d.ejercicio.id;
+        if (!detailGroups.has(exerciseId)) {
+          detailGroups.set(exerciseId, []);
+        }
+        detailGroups.get(exerciseId)!.push(d);
+        totalVolume += (d.peso_kg || 0) * (d.reps_reales || 0);
+      });
+
+      const exercises: SessionExercise[] = Array.from(detailGroups.entries()).map(
+        ([exerciseId, group]) => {
+          const firstDetail = group[0];
+
+          return {
+            id: exerciseId,
+            exercise: {
+              id: firstDetail.ejercicio.id,
+              name: firstDetail.ejercicio.nombre,
+              muscleGroup: dbToDisplay(firstDetail.ejercicio.grupo_muscular),
+              defaultRestSeconds: 120,
+              accessory: firstDetail.ejercicio.accesorio
+                ? dbToDisplay(firstDetail.ejercicio.accesorio)
+                : undefined,
+              videoUrl: firstDetail.ejercicio.video_url
+            },
+            sets: [...group]
+              .sort((a: any, b: any) => (a.nro_serie || 0) - (b.nro_serie || 0))
+              .map((d: any) => ({
+                id: String(d.id),
+                weight: d.peso_kg || 0,
+                reps: d.reps_reales || 0,
+                rpe: d.rpe || 0,
+                completedAt: new Date(s.fecha)
+              }))
+          };
+        }
+      );
+
+      return {
+        id: s.id,
+        date: new Date(s.fecha),
+        exerciseCount: exercises.length,
+        totalSets: exercises.reduce((acc, ex) => acc + ex.sets.length, 0),
+        totalVolume: Math.round(totalVolume),
+        exercises
+      };
+    });
+  } catch (error) {
+    await handleAuthError(error);
+    return [];
+  }
 };
 
 // Simulación de carga inicial si no hay backend real conectado aún
