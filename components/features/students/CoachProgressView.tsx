@@ -1,87 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { User } from '../../../types';
-import { EmptyState, Card, ModernSelect, ModernSelectOption } from '../../ui';
+import { EmptyState, Card } from '../../ui';
 import { Users, LayoutDashboard, History } from 'lucide-react';
 import { useGymData } from '../../../context/GymContext';
 import StudentDashboard from './StudentDashboard';
 import SessionHistory from '../sessions/SessionHistory';
+import { PersonPicker, PersonPickerOption } from './PersonPicker';
 
 interface CoachProgressViewProps {
-    user: User;
+  user: User;
 }
 
 const CoachProgressView: React.FC<CoachProgressViewProps> = ({ user }) => {
-    const { students, isLoading } = useGymData();
-    const [selected, setSelected] = useState<User>(user);
-    const [viewMode, setViewMode] = useState<'dashboard' | 'historial'>('dashboard');
+  const { students, isLoading } = useGymData();
+  const [selected, setSelected] = useState<User>(user);
+  const [viewMode, setViewMode] = useState<'dashboard' | 'historial'>('dashboard');
 
-    const options = [user, ...students];
+  const options = useMemo(() => {
+    const seenIds = new Set<string>([user.id]);
+    return [
+      user,
+      ...students.filter(s => {
+        if (seenIds.has(s.id)) return false;
+        seenIds.add(s.id);
+        return true;
+      })
+    ];
+  }, [user, students]);
 
-    const avatarFor = (option: User, isSelf: boolean) => (
-        <div
-            className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                isSelf ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-slate-700 text-gray-500 dark:text-gray-300'
-            }`}
-        >
-            {isSelf ? 'Yo' : (option.firstName?.[0] || 'A')}
-        </div>
-    );
+  const pickerOptions: PersonPickerOption[] = useMemo(
+    () =>
+      options.map(option => {
+        const isSelf = option.id === user.id;
+        return {
+          id: option.id,
+          label: isSelf ? 'Yo' : (`${option.firstName || ''} ${option.lastName || ''}`.trim() || option.name),
+          subtitle: isSelf ? 'Tu propio progreso' : option.email,
+          badge: isSelf ? 'Yo' : (option.firstName?.[0] || option.name?.[0] || 'A').toUpperCase(),
+          isHighlighted: isSelf,
+          searchText: isSelf ? `yo ${option.name}` : `${option.firstName || ''} ${option.lastName || ''} ${option.name}`
+        };
+      }),
+    [options, user]
+  );
 
-    const selectOptions: ModernSelectOption[] = options.map(option => ({
-        value: option.id,
-        label: option === user ? 'Yo' : `${option.firstName || ''} ${option.lastName || ''}`,
-        leading: avatarFor(option, option === user)
-    }));
+  const handleSelectPerson = (id: string) => {
+    const found = options.find(opt => opt.id === id);
+    if (found) setSelected(found);
+  };
 
-    if (!isLoading && students.length === 0) {
-        return (
-            <div className="space-y-6 animate-in fade-in">
-                <EmptyState
-                    icon={Users}
-                    message="Aún no tienes alumnos vinculados. Vincula alumnos desde la pestaña Alumnos para ver su progreso."
-                />
-            </div>
-        );
-    }
-
+  if (!isLoading && students.length === 0) {
     return (
-        <div className="space-y-6 animate-in fade-in pb-20">
-            {/* Student Selector */}
-            <Card className="p-4 sticky top-0 z-30 bg-white dark:bg-slate-900">
-                <ModernSelect
-                    value={selected.id}
-                    options={selectOptions}
-                    onChange={id => {
-                        const option = options.find(o => o.id === id);
-                        if (option) setSelected(option);
-                    }}
-                />
-
-                {/* View Toggle */}
-                <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg mt-4 self-start w-fit">
-                    <button
-                        onClick={() => setViewMode('dashboard')}
-                        className={`flex items-center gap-2 px-4 py-1.5 text-xs font-bold rounded-md transition-colors ${viewMode === 'dashboard' ? 'bg-white dark:bg-slate-700 shadow text-blue-600' : 'text-slate-500'}`}
-                    >
-                        <LayoutDashboard size={14} /> Dashboard
-                    </button>
-                    <button
-                        onClick={() => setViewMode('historial')}
-                        className={`flex items-center gap-2 px-4 py-1.5 text-xs font-bold rounded-md transition-colors ${viewMode === 'historial' ? 'bg-white dark:bg-slate-700 shadow text-blue-600' : 'text-slate-500'}`}
-                    >
-                        <History size={14} /> Historial
-                    </button>
-                </div>
-            </Card>
-
-            {/* Selected Student View (same as student's own view) */}
-            {viewMode === 'dashboard' ? (
-                <StudentDashboard user={selected} key={selected.id} />
-            ) : (
-                <SessionHistory studentId={selected.id} key={selected.id} />
-            )}
-        </div>
+      <div className="space-y-6">
+        <EmptyState
+          icon={Users}
+          message="Aún no tienes alumnos vinculados. Vincula alumnos desde la pestaña Alumnos para ver su progreso."
+        />
+      </div>
     );
+  }
+
+  return (
+    <div className="space-y-6 pb-8">
+      {/* Selector & View Switcher */}
+      <Card className="p-3.5 sm:p-4 sticky top-0 z-20 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+        <PersonPicker
+          options={pickerOptions}
+          value={selected.id}
+          onChange={handleSelectPerson}
+          title="Seleccionar persona"
+          ariaLabel="Seleccionar persona"
+          className="w-full sm:max-w-xs"
+        />
+
+        <div className="grid grid-cols-2 sm:inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-xl shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode('dashboard')}
+            className={`flex items-center justify-center gap-2 px-4 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'dashboard'
+                ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+            }`}
+          >
+            <LayoutDashboard size={14} /> Dashboard
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('historial')}
+            className={`flex items-center justify-center gap-2 px-4 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'historial'
+                ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+            }`}
+          >
+            <History size={14} /> Historial
+          </button>
+        </div>
+      </Card>
+
+      {viewMode === 'dashboard' ? (
+        <StudentDashboard user={selected} key={selected.id} />
+      ) : (
+        <SessionHistory studentId={selected.id} key={selected.id} />
+      )}
+    </div>
+  );
 };
 
 export default CoachProgressView;

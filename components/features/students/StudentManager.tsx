@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User } from '../../../types';
-import { Card, Button, Input, PageHeader, DataTable, Column, Modal, LoadingOverlay, MobileCardList } from '../../ui';
-import { Plus, Search, User as UserIcon } from 'lucide-react';
+import { Button, Input, PageHeader, DataTable, Column, Modal, LoadingOverlay, MobileCardList, PaginationBar, SearchInput, toast } from '../../ui';
+import { Plus } from 'lucide-react';
 import * as DataService from '../../../services/dataService';
 import { useGymData } from '../../../context/GymContext';
-import { toast } from '../../ui';
+import { usePagination } from '../../../hooks/usePagination';
+
+const PAGE_SIZE = 10;
 
 const StudentManager: React.FC = () => {
   const { students, refreshStudents, isLoading } = useGymData();
@@ -17,13 +19,27 @@ const StudentManager: React.FC = () => {
     s.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const {
+    paginatedData: paginatedStudents,
+    currentPage,
+    totalPages,
+    startEntry,
+    endEntry,
+    setCurrentPage,
+    totalEntries
+  } = usePagination<User>(filteredStudents, PAGE_SIZE);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, setCurrentPage]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     const created = await DataService.createStudent(newUser);
     if (created) {
       toast.success('Alumno creado correctamente');
-      await refreshStudents(); // Update global state
+      await refreshStudents();
       setShowForm(false);
       setNewUser({ firstName: '', lastName: '', email: '' });
     } else {
@@ -38,81 +54,93 @@ const StudentManager: React.FC = () => {
       key: 'name',
       render: (user) => (
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
-            {user.name[0]}
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center text-xs font-bold">
+            {user.name[0]?.toUpperCase()}
           </div>
-          <span className="font-medium">{user.name}</span>
+          <span className="font-semibold text-[var(--text-primary)]">{user.name}</span>
         </div>
       )
     },
     {
       header: 'Email',
       key: 'email',
-      className: 'hidden sm:table-cell'
+      className: 'hidden sm:table-cell text-[var(--text-secondary)]'
     },
     {
       header: 'Rol',
       key: 'role',
-      render: () => <span className="text-xs uppercase font-bold text-slate-400">Alumno</span>
+      render: () => (
+        <span className="text-[11px] uppercase font-semibold tracking-[0.06em] text-[var(--text-muted)]">
+          Alumno
+        </span>
+      )
     }
   ];
 
   if (isLoading && students.length === 0) return <LoadingOverlay message="Cargando alumnos..." />;
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       <PageHeader
         title="Alumnos"
         subtitle={`Gestiona a tus deportistas (${students.length})`}
         action={
           <Button onClick={() => setShowForm(true)}>
-            <Plus size={20} /> Nuevo Alumno
+            <Plus size={18} /> Nuevo alumno
           </Button>
         }
       />
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-        <Input
-          className="pl-10"
+      <div className="max-w-sm">
+        <SearchInput
           placeholder="Buscar alumno..."
           value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
+          onChange={setSearchTerm}
         />
       </div>
 
       <div className="hidden md:block">
         <DataTable
           columns={columns}
-          data={filteredStudents}
+          data={paginatedStudents}
           keyExtractor={(user) => user.id}
           emptyMessage="No se encontraron alumnos."
+          showPagination={false}
         />
       </div>
 
       <div className="block md:hidden">
         <MobileCardList<User>
-          data={filteredStudents}
+          data={paginatedStudents}
           keyExtractor={(user) => user.id}
           titleField={(user) => user.name}
           subtitleField={(user) => user.email}
           metaFields={[
-            { key: 'role', render: () => <span className="text-xs font-bold text-slate-400 uppercase">Alumno</span> }
+            {
+              key: 'role',
+              render: () => (
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em]">
+                  Alumno
+                </span>
+              )
+            }
           ]}
           emptyMessage="No se encontraron alumnos."
-        // TODO: Add actions when Edit/Delete is implemented
         />
       </div>
 
-      {/* Modal de Creación */}
-      <Modal
-        isOpen={showForm}
-        onClose={() => setShowForm(false)}
-        title="Nuevo Alumno"
-        size="md"
-      >
+      <PaginationBar
+        currentPage={currentPage}
+        totalPages={totalPages}
+        startEntry={startEntry}
+        endEntry={endEntry}
+        totalEntries={totalEntries}
+        onPageChange={setCurrentPage}
+      />
+
+      <Modal isOpen={showForm} onClose={() => setShowForm(false)} title="Nuevo alumno" size="md">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <Input
               label="Nombre"
               value={newUser.firstName}
@@ -127,16 +155,16 @@ const StudentManager: React.FC = () => {
             />
           </div>
           <Input
-            label="Email"
+            label="Correo electrónico"
             type="email"
             value={newUser.email}
             onChange={e => setNewUser({ ...newUser, email: e.target.value })}
             required
           />
-          <div className="flex gap-3 pt-4 justify-end">
+          <div className="flex gap-2.5 pt-3 justify-end">
             <Button type="button" variant="ghost" onClick={() => setShowForm(false)}>Cancelar</Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Guardando...' : 'Crear Alumno'}
+              {isSubmitting ? 'Guardando...' : 'Crear alumno'}
             </Button>
           </div>
         </form>

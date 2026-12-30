@@ -45,29 +45,29 @@ export const Modal: React.FC<ModalProps> = ({
             {isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
                     <motion.div
-                        className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+                        className="absolute inset-0 bg-slate-900/60"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
+                        transition={{ duration: 0.16 }}
                         onClick={onClose}
                     />
                     <motion.div
-                        className={`relative w-full ${sizeClasses[size]} bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-200 dark:border-slate-800 overflow-hidden`}
-                        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                        className={`relative w-full ${sizeClasses[size]} bg-[var(--surface)] rounded-xl shadow-2xl shadow-black/20 border border-[var(--border)] overflow-hidden will-change-transform`}
+                        initial={{ opacity: 0, scale: 0.96, y: 8 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                     >
                         {title && (
-                            <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-slate-800">
-                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
-                                <IconButton onClick={onClose} className="hover:bg-gray-100 dark:hover:bg-slate-800">
-                                    <X size={20} />
+                            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border)]">
+                                <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">{title}</h2>
+                                <IconButton onClick={onClose} aria-label="Cerrar">
+                                    <X size={18} />
                                 </IconButton>
                             </div>
                         )}
-                        <div className="p-4 max-h-[70vh] overflow-y-auto">
+                        <div className="p-5 max-h-[75vh] overflow-y-auto">
                             {children}
                         </div>
                     </motion.div>

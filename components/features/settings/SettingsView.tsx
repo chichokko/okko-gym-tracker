@@ -17,30 +17,32 @@ const SettingsView: React.FC<SettingsViewProps> = ({ user }) => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in pb-20">
+    <div className="space-y-6 pb-8">
       <PageHeader
         title="Configuración"
-        subtitle={isStudent ? 'Gestiona tu perfil' : 'Gestiona tu perfil y preferencias'}
+        subtitle={isStudent ? 'Gestiona tu perfil y acceso' : 'Gestiona tu perfil, paleta y preferencias'}
       />
 
       {!isStudent && (
-        <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-full max-w-md mx-auto sm:mx-0">
+        <div className="grid grid-cols-2 sm:inline-flex p-1 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl w-full sm:w-auto">
           <button
+            type="button"
             onClick={() => setActiveTab('profile')}
-            className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-all ${
+            className={`py-2 px-5 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'profile'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
             }`}
           >
             Perfil
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('config')}
-            className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-all ${
+            className={`py-2 px-5 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
               activeTab === 'config'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                ? 'bg-[var(--surface)] text-[var(--accent)] border border-[var(--border)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
             }`}
           >
             Preferencias
@@ -48,7 +50,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ user }) => {
         </div>
       )}
 
-      <div className="mt-6">
+      <div>
         {isStudent || activeTab === 'profile' ? (
           <ProfileSettings user={user} onProfileUpdate={handleUpdate} />
         ) : (

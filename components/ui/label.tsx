@@ -6,7 +6,7 @@ interface LabelProps {
 }
 
 export const Label: React.FC<LabelProps> = ({ children, className }) => (
-  <label className={`text-sm font-medium text-slate-700 dark:text-slate-300 ${className || ''}`}>
+  <label className={`text-xs font-medium text-[var(--text-secondary)] tracking-wide ${className || ''}`}>
     {children}
   </label>
 );

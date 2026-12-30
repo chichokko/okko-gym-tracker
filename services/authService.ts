@@ -1,7 +1,10 @@
-import { supabase } from '../lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { User, UserRole } from '../types';
 
 export const signInWithEmail = async (email: string, password: string): Promise<{ user: User | null; error: string | null }> => {
+  if (!isSupabaseConfigured) {
+    return { user: null, error: "Supabase no está configurado. Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY." };
+  }
   try {
     // 1. Authenticate with Supabase Auth
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -70,6 +73,9 @@ export const signUpWithEmail = async (
   password: string,
   coachCode?: string
 ): Promise<{ user: User | null; error: string | null }> => {
+  if (!isSupabaseConfigured) {
+    return { user: null, error: "Supabase no está configurado. Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY." };
+  }
   try {
     // 1. Crear el usuario en Auth
     const { data: authData, error: authError } = await supabase.auth.signUp({

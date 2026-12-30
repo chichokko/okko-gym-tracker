@@ -8,6 +8,8 @@ export interface AppConfig {
   smallBrickWeight: number;
   largeBrickWeight: number;
   logoUrl?: string;
+  accentPreset?: string;
+  accentHex?: string;
 }
 
 export interface User {

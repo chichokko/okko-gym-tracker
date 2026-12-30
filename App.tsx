@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { GymProvider } from './context/GymContext';
 import { SessionProvider, useSession } from './context/SessionContext';
@@ -7,6 +8,8 @@ import Login from './components/features/auth/Login';
 import CoachSessionLogger from './components/CoachSessionLogger';
 import StudentDashboard from './components/features/students/StudentDashboard';
 import CoachProgressView from './components/features/students/CoachProgressView';
+import CoachHome from './components/features/home/CoachHome';
+import StudentHome from './components/features/home/StudentHome';
 import AlumnosWithHistory from './components/features/students/AlumnosWithHistory';
 // Legacy: Routines removed from frontend access
 import ExerciseManager from './components/features/routines/ExerciseManager';
@@ -16,9 +19,10 @@ import PlanificacionManager from './components/features/planning/PlanificacionMa
 import UpdatePassword from './components/features/auth/UpdatePassword';
 import { Toaster } from './components/ui';
 import { ClipWipeOverlay } from './components/ui/animations';
-import { User, UserRole } from './types';
+import { AppConfig, User, UserRole } from './types';
 import { signOut } from './services/authService';
 import { supabase } from './lib/supabaseClient';
+import { applyAccentTheme, getSavedAccentConfig, persistAccentConfig } from './utils/theme';
 import { Loader2 } from 'lucide-react';
 
 // Inner component to handle routing logic
@@ -27,13 +31,16 @@ const AppContent: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [showClipWipe, setShowClipWipe] = useState(false);
+  const [accentConfig, setAccentConfig] = useState<Pick<AppConfig, 'accentPreset' | 'accentHex'>>(() =>
+    getSavedAccentConfig()
+  );
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = localStorage.getItem('okko-theme');
     return saved ? JSON.parse(saved) : false;
   });
   const navigate = useNavigate();
 
-  // Init Dark Mode
+  // Init Dark Mode + Dynamic Accent Theme
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
@@ -41,7 +48,21 @@ const AppContent: React.FC = () => {
       document.documentElement.classList.remove('dark');
     }
     localStorage.setItem('okko-theme', JSON.stringify(isDarkMode));
-  }, [isDarkMode]);
+    applyAccentTheme(accentConfig, isDarkMode);
+  }, [isDarkMode, accentConfig]);
+
+  // Listen for live accent updates emitted from AppConfiguration
+  useEffect(() => {
+    const handleAccentUpdate = (event: Event) => {
+      const custom = event as CustomEvent<Pick<AppConfig, 'accentPreset' | 'accentHex'>>;
+      if (custom.detail) {
+        setAccentConfig(custom.detail);
+        persistAccentConfig(custom.detail);
+      }
+    };
+    window.addEventListener('okko-accent-updated', handleAccentUpdate);
+    return () => window.removeEventListener('okko-accent-updated', handleAccentUpdate);
+  }, []);
 
   // Fetch user profile when session changes
   useEffect(() => {
@@ -63,15 +84,64 @@ const AppContent: React.FC = () => {
           console.error("Profile fetch error:", error);
           setUser(null);
         } else {
-          const defaultConfig = { unit: 'kg' as const, smallBrickWeight: 5, largeBrickWeight: 7.5 };
-          let appConfig = defaultConfig;
+          const defaultConfig: AppConfig = { unit: 'kg', smallBrickWeight: 5, largeBrickWeight: 7.5 };
+          let appConfig: AppConfig = defaultConfig;
           if (profileData.configuracion) {
-              try {
-                  const parsed = typeof profileData.configuracion === 'string' ? JSON.parse(profileData.configuracion) : profileData.configuracion;
-                  appConfig = { ...defaultConfig, ...parsed };
-              } catch (e) {
-                  console.warn("Could not parse user config", e);
+            try {
+              const parsed = typeof profileData.configuracion === 'string'
+                ? JSON.parse(profileData.configuracion)
+                : profileData.configuracion;
+              appConfig = { ...defaultConfig, ...parsed };
+            } catch (e) {
+              console.warn("Could not parse user config", e);
+            }
+          }
+
+          const role = profileData.rol === 'coach' ? UserRole.COACH : UserRole.STUDENT;
+
+          // Resolve accent: coach uses own config; student inherits linked coach's accent when available
+          let resolvedAccent: Pick<AppConfig, 'accentPreset' | 'accentHex'> = {
+            accentPreset: appConfig.accentPreset,
+            accentHex: appConfig.accentHex,
+          };
+
+          if (role === UserRole.STUDENT && !resolvedAccent.accentPreset && !resolvedAccent.accentHex) {
+            try {
+              let coachId: string | null = profileData.cod_coach || null;
+              if (!coachId) {
+                const { data: link } = await supabase
+                  .from('coach_alumno')
+                  .select('id_coach')
+                  .eq('id_alumno', profileData.id)
+                  .eq('activo', true)
+                  .limit(1)
+                  .maybeSingle();
+                coachId = link?.id_coach || null;
               }
+              if (coachId) {
+                const { data: coachData } = await supabase
+                  .from('persona')
+                  .select('configuracion')
+                  .eq('id', coachId)
+                  .maybeSingle();
+                if (coachData?.configuracion) {
+                  const coachParsed = typeof coachData.configuracion === 'string'
+                    ? JSON.parse(coachData.configuracion)
+                    : coachData.configuracion;
+                  resolvedAccent = {
+                    accentPreset: coachParsed.accentPreset,
+                    accentHex: coachParsed.accentHex,
+                  };
+                }
+              }
+            } catch {
+              // Fall back cleanly to default accent
+            }
+          }
+
+          if (resolvedAccent.accentPreset || resolvedAccent.accentHex) {
+            setAccentConfig(resolvedAccent);
+            persistAccentConfig(resolvedAccent);
           }
 
           setUser({
@@ -80,7 +150,7 @@ const AppContent: React.FC = () => {
             firstName: profileData.nombre,
             lastName: profileData.apellido,
             email: profileData.email,
-            role: profileData.rol === 'coach' ? UserRole.COACH : UserRole.STUDENT,
+            role,
             avatarUrl: profileData.avatar_url || undefined,
             config: appConfig,
             coachCode: profileData.cod_coach || undefined
@@ -118,8 +188,8 @@ const AppContent: React.FC = () => {
   // Loading profile after session is established
   if (session && loadingProfile) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex items-center justify-center">
-        <Loader2 className="animate-spin text-slate-900 dark:text-white" size={32} />
+      <div className="min-h-screen bg-[var(--canvas)] flex items-center justify-center">
+        <Loader2 className="animate-spin text-[var(--accent)]" size={28} />
       </div>
     );
   }
@@ -148,19 +218,21 @@ const AppContent: React.FC = () => {
               <Routes>
                 {user.role === UserRole.COACH ? (
                   <>
-                    <Route path="/" element={<Navigate to="/logger" replace />} />
-                    <Route path="/logger" element={<CoachSessionLogger />} />
+                    <Route path="/" element={<CoachHome user={user} />} />
+                    <Route path="/logger" element={<CoachSessionLogger userConfig={user.config} />} />
                     <Route path="/alumnos" element={<AlumnosWithHistory user={user} />} />
                     <Route path="/ejercicios" element={<ExerciseManager />} />
                     <Route path="/progresos" element={<CoachProgressView user={user} />} />
                     <Route path="/mi-progreso" element={<Navigate to="/progresos" replace />} />
                     <Route path="/configuracion" element={<SettingsView user={user} />} />
                     <Route path="/planificacion" element={<PlanificacionManager user={user} />} />
-                    <Route path="*" element={<Navigate to="/logger" replace />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
                   </>
                 ) : (
                   <>
-                    <Route path="/" element={<StudentDashboard user={user} />} />
+                    <Route path="/" element={<StudentHome user={user} />} />
+                    <Route path="/progreso" element={<StudentDashboard user={user} />} />
+                    <Route path="/mi-progreso" element={<Navigate to="/progreso" replace />} />
                     <Route path="/historial" element={<SessionHistory studentId={user.id} />} />
                     <Route path="/configuracion" element={<SettingsView user={user} />} />
                     <Route path="/planificacion" element={<PlanificacionManager user={user} />} />
@@ -173,7 +245,7 @@ const AppContent: React.FC = () => {
         </Routes>
       </GymProvider>
       {showClipWipe && (
-        <ClipWipeOverlay direction="right" onComplete={() => setShowClipWipe(false)} />
+        <ClipWipeOverlay direction="right" duration={0.38} onComplete={() => setShowClipWipe(false)} />
       )}
     </>
   );
@@ -181,14 +253,14 @@ const AppContent: React.FC = () => {
 
 const App: React.FC = () => {
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <Router>
         <SessionProvider>
           <AppContent />
         </SessionProvider>
       </Router>
       <Toaster />
-    </>
+    </MotionConfig>
   );
 };
 

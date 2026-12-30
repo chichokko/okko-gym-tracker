@@ -16,7 +16,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ size = 'md', cla
 
     return (
         <Loader2
-            className={`animate-spin text-blue-500 ${className || ''}`}
+            className={`animate-spin text-[var(--accent)] ${className || ''}`}
             size={sizeMap[size]}
         />
     );
@@ -26,7 +26,7 @@ export const LoadingOverlay: React.FC<{ message?: string; variant?: 'spinner' | 
     <div className="flex flex-col items-center justify-center py-12">
         {variant === 'ripple' ? <RippleLoader /> : <LoadingSpinner size="lg" />}
         {message && (
-            <p className="mt-4 text-sm text-slate-500">{message}</p>
+            <p className="mt-4 text-sm text-[var(--text-secondary)]">{message}</p>
         )}
     </div>
 );

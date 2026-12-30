@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Planificacion, Routine, RoutineExercise, Exercise } from '../../../types';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Planificacion, Routine, RoutineExercise } from '../../../types';
 import { Card, Button, Input, IconButton, Select, PageHeader, toast, Modal, ExercisePickerModal } from '../../ui';
-import { Save, Plus, Trash2, ArrowLeft, Loader2, Download, Edit2, Search, GripVertical, ArrowUp, ArrowDown, ListOrdered } from 'lucide-react';
+import { Save, Plus, Trash2, ArrowLeft, Loader2, Download, Edit2, Search, GripVertical, ArrowUp, ArrowDown, ListOrdered, AlertTriangle, Copy, FileText } from 'lucide-react';
 import * as DataService from '../../../services/dataService';
 import { useGymData } from '../../../context/GymContext';
 import generatePDF from './PlanificacionPDF';
 import { useConfirm } from '../../../hooks/useConfirm';
 import { ConfirmDialog } from '../../ui/animations';
+import { PersonPicker, PersonPickerOption } from '../students/PersonPicker';
 
 interface PlanificacionBuilderProps {
   initialPlan: Planificacion;
@@ -15,44 +16,60 @@ interface PlanificacionBuilderProps {
 }
 
 const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan, onClose, readOnly = false }) => {
-  const { exercises, students, refreshExercises } = useGymData();
+  const { exercises, students } = useGymData();
   const [plan, setPlan] = useState<Planificacion>(initialPlan);
   const [isSavingHeader, setIsSavingHeader] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
-  
-  // State for the Day/Routine being actively edited
+
   const [editingDay, setEditingDay] = useState<Routine | null>(null);
   const [isSavingDay, setIsSavingDay] = useState(false);
 
-  // Existing active plan warning
   const [existingActivePlan, setExistingActivePlan] = useState<{ id: string; name: string } | null>(null);
+  const [duplicatingDayId, setDuplicatingDayId] = useState<string | null>(null);
 
-  // When student changes, check if they already have an active plan
-  useEffect(() => {
-    if (!plan.studentId) {
-      setExistingActivePlan(null);
-      return;
+  const studentPickerOptions: PersonPickerOption[] = useMemo(() => {
+    const seen = new Set<string>();
+    const items: PersonPickerOption[] = [
+      {
+        id: '',
+        label: 'Ninguno (plantilla)',
+        subtitle: 'Plan reutilizable sin alumno fijo',
+        icon: <FileText size={15} />,
+        isHighlighted: true,
+        searchText: 'ninguno plantilla'
+      }
+    ];
+    for (const s of students) {
+      if (seen.has(s.id)) continue;
+      seen.add(s.id);
+      const fullName = `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.name;
+      items.push({
+        id: s.id,
+        label: fullName,
+        subtitle: s.email,
+        badge: (s.firstName?.[0] || s.name?.[0] || 'A').toUpperCase(),
+        searchText: `${s.firstName || ''} ${s.lastName || ''} ${s.name}`
+      });
     }
-    if (plan.activo) {
+    return items;
+  }, [students]);
+
+  useEffect(() => {
+    if (!plan.studentId || plan.activo) {
       setExistingActivePlan(null);
       return;
     }
     DataService.getStudentActivePlan(plan.studentId).then(setExistingActivePlan);
   }, [plan.studentId, plan.activo]);
 
-  // Reorder modal state
   const [reorderOpen, setReorderOpen] = useState(false);
-
-  // Drag-and-drop state
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
   const deleteConfirm = useConfirm();
 
-  // State for exercise picker modal
   const [exercisePickerOpen, setExercisePickerOpen] = useState(false);
   const [pickerTargetIdx, setPickerTargetIdx] = useState<number | null>(null);
 
-  // Refetch plan data to get days with full routine exercises
   const refetchPlan = async () => {
     if (!plan.id) return;
     const allPlans = await DataService.getPlanificaciones();
@@ -62,7 +79,6 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     }
   };
 
-  // 1. HEADER SAVING
   const handleSaveHeader = async () => {
     if (!plan.name.trim()) {
       toast.error('La planificación debe tener un nombre');
@@ -80,7 +96,6 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     setIsSavingHeader(false);
   };
 
-  // 2. ADD / EDIT DAY
   const handleAddNewDay = () => {
     if (!plan.id) {
       toast.error('Primero debes guardar la cabecera de la planificación');
@@ -106,7 +121,11 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
   };
 
   const handleDeleteDay = async (dayLine: any) => {
-    const ok = await deleteConfirm.confirm({ message: '¿Estás seguro de eliminar este día de la planificación?', confirmLabel: 'Eliminar', variant: 'danger' });
+    const ok = await deleteConfirm.confirm({
+      message: '¿Estás seguro de eliminar este día de la planificación?',
+      confirmLabel: 'Eliminar',
+      variant: 'danger'
+    });
     if (!ok) return;
     const success = await DataService.removeRoutineFromPlan(dayLine.id);
     if (success) {
@@ -115,6 +134,37 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
       setNeedsRefresh(true);
     } else {
       toast.error('Error al eliminar el día');
+    }
+  };
+
+  const handleDuplicateDay = async (dayLine: any) => {
+    if (!plan.id || !dayLine.routine) return;
+    setDuplicatingDayId(dayLine.id);
+    try {
+      const clonedRoutine: Routine = {
+        id: '',
+        name: `${dayLine.routine.name || 'Día'} (copia)`,
+        description: dayLine.routine.description || '',
+        exercises: (dayLine.routine.exercises || []).map((ex: RoutineExercise) => ({ ...ex })),
+      };
+      const savedRoutine = await DataService.saveRoutine(clonedRoutine);
+      if (!savedRoutine?.id) {
+        toast.error('No se pudo duplicar el día');
+        return;
+      }
+      const linked = await DataService.addRoutineToPlan(plan.id, savedRoutine.id);
+      if (!linked) {
+        toast.error('Se creó la copia, pero no se pudo vincular al plan');
+        return;
+      }
+      await refetchPlan();
+      setNeedsRefresh(true);
+      toast.success('Día duplicado correctamente');
+    } catch (error) {
+      console.error('Error duplicating day:', error);
+      toast.error('Error al duplicar el día');
+    } finally {
+      setDuplicatingDayId(null);
     }
   };
 
@@ -127,15 +177,18 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     }
     setEditingDay({
       ...editingDay,
-      exercises: [...editingDay.exercises, {
-        exerciseId: defaultExId,
-        sets: 3,
-        reps: '10',
-        restSeconds: 120,
-        rest: '90s',
-        cadence: '2-0-1-0',
-        observation: ''
-      }]
+      exercises: [
+        ...editingDay.exercises,
+        {
+          exerciseId: defaultExId,
+          sets: 3,
+          reps: '10',
+          restSeconds: 120,
+          rest: '90s',
+          cadence: '2-0-1-0',
+          observation: ''
+        }
+      ]
     });
   };
 
@@ -152,7 +205,6 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     setEditingDay({ ...editingDay, exercises: newExercises });
   };
 
-  // 3. SAVE DAY (Save routine + link to plan)
   const handleSaveDay = async () => {
     if (!editingDay || !plan.id) return;
     if (!editingDay.name.trim()) {
@@ -161,10 +213,10 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     }
 
     setIsSavingDay(true);
-    
+
     const isNew = !editingDay.id;
     const savedRoutine = await DataService.saveRoutine(editingDay);
-    
+
     if (savedRoutine && savedRoutine.id) {
       if (isNew) {
         const linked = await DataService.addRoutineToPlan(plan.id, savedRoutine.id);
@@ -174,8 +226,7 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
           return;
         }
       }
-      
-      // Refetch from DB to get the full state with exercises
+
       await refetchPlan();
       setEditingDay(null);
       setNeedsRefresh(true);
@@ -183,16 +234,12 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     } else {
       toast.error('Error al guardar el día');
     }
-    
+
     setIsSavingDay(false);
   };
-  
-
-
-
 
   const handleExportPDF = async () => {
-     generatePDF(plan, exercises, students);
+    generatePDF(plan, exercises, students);
   };
 
   const handleMoveDay = async (idx: number, direction: -1 | 1) => {
@@ -206,7 +253,6 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
     const updatedDays = days.map((d, i) => ({ ...d, orden: i + 1 }));
     setPlan({ ...plan, days: updatedDays });
 
-    // Save new orden in DB
     for (const d of updatedDays) {
       await DataService.updateRoutineOrden(d.id, d.orden!);
     }
@@ -214,29 +260,31 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in pb-20">
+    <div className="space-y-6 pb-8">
       <PageHeader
-        title={plan.id ? 'Editar Planificación' : 'Nueva Planificación'}
+        title={readOnly ? plan.name || 'Planificación' : plan.id ? 'Editar planificación' : 'Nueva planificación'}
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {plan.id && (
-               <Button variant="secondary" onClick={handleExportPDF}>
-                 <Download size={18} className="mr-2" /> Exportar PDF
-               </Button>
+              <Button variant="secondary" size="sm" onClick={handleExportPDF}>
+                <Download size={16} /> Exportar PDF
+              </Button>
             )}
-            <Button variant="ghost" onClick={() => onClose(needsRefresh)}>
-              <ArrowLeft size={20} /> Volver
+            <Button variant="ghost" size="sm" onClick={() => onClose(needsRefresh)}>
+              <ArrowLeft size={16} /> Volver
             </Button>
           </div>
         }
       />
 
       {/* HEADER BUILDER */}
-      <Card className="p-6">
-        <h2 className="text-lg font-bold mb-4">Detalles Generales</h2>
+      <Card className="p-5 sm:p-6">
+        <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight mb-4">
+          Detalles generales
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
-            label="Nombre del Plan (Ej: Mesociclo 1 - Hipertrofia)"
+            label="Nombre del plan (Ej: Mesociclo 1 - Hipertrofia)"
             value={plan.name}
             onChange={e => setPlan({ ...plan, name: e.target.value })}
             required
@@ -258,83 +306,85 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
             onChange={e => setPlan({ ...plan, duration: e.target.value })}
             disabled={readOnly}
           />
-          <Select
-            label="Alumno Asignado (Opcional)"
+          <PersonPicker
+            label="Alumno asignado (opcional)"
+            options={studentPickerOptions}
             value={plan.studentId || ''}
-            onChange={e => setPlan({ ...plan, studentId: e.target.value })}
+            onChange={(val) => setPlan({ ...plan, studentId: val })}
+            title="Asignar alumno"
+            ariaLabel="Seleccionar alumno asignado"
             disabled={readOnly}
-          >
-            <option value="">-- Ninguno (Plantilla) --</option>
-            {students.map(s => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </Select>
+          />
 
-           {existingActivePlan && (
-             <div className="md:col-span-2 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-sm">
-               <p className="font-medium text-amber-800 dark:text-amber-300">
-                 ⚠ Este alumno ya tiene una planificación activa: <strong>{existingActivePlan.name}</strong>
-               </p>
-               <p className="text-amber-700 dark:text-amber-400 mt-1">
-                 Al activar esta planificación, la anterior se desactivará automáticamente.
-               </p>
-             </div>
-           )}
+          {existingActivePlan && (
+            <div className="md:col-span-2 p-3.5 bg-[var(--warning-soft)] border border-[var(--warning)]/30 rounded-xl text-sm flex items-start gap-2.5 text-[var(--warning)]">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold">
+                  Este alumno ya tiene una planificación activa: {existingActivePlan.name}
+                </p>
+                <p className="text-xs opacity-90 mt-0.5">
+                  Al activar esta planificación, la anterior se desactivará automáticamente.
+                </p>
+              </div>
+            </div>
+          )}
 
-           <div className="md:col-span-2">
-              <Input
-                label="Descripción / Objetivos"
-                value={plan.description || ''}
-                onChange={e => setPlan({ ...plan, description: e.target.value })}
-                disabled={readOnly}
+          <div className="md:col-span-2">
+            <Input
+              label="Descripción / objetivos"
+              value={plan.description || ''}
+              onChange={e => setPlan({ ...plan, description: e.target.value })}
+              disabled={readOnly}
+            />
+          </div>
+
+          {!readOnly && plan.studentId && (
+            <label className="md:col-span-2 flex items-center justify-between gap-4 p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] cursor-pointer">
+              <div>
+                <span className="text-sm font-semibold text-[var(--text-primary)] block">
+                  Planificación activa
+                </span>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Sus rutinas aparecerán al iniciar una nueva sesión con este alumno
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={plan.activo || false}
+                className="w-5 h-5 accent-[var(--accent)] rounded cursor-pointer shrink-0"
+                onChange={async (e) => {
+                  const checked = e.target.checked;
+                  if (checked) {
+                    const ok = await DataService.setActivePlanificacion(plan.id, plan.studentId!);
+                    if (ok) {
+                      setPlan({ ...plan, activo: true });
+                      setNeedsRefresh(true);
+                      toast.success('Planificación activada');
+                    } else {
+                      toast.error('Error al activar planificación');
+                    }
+                  } else {
+                    const updated = await DataService.savePlanificacion({ ...plan, activo: false });
+                    if (updated) {
+                      setPlan({ ...plan, activo: false });
+                      setNeedsRefresh(true);
+                      toast.success('Planificación desactivada');
+                    } else {
+                      toast.error('Error al desactivar planificación');
+                    }
+                  }
+                }}
               />
-           </div>
-           
-           {!readOnly && plan.studentId && (
-             <div className="md:col-span-2 flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
-               <label className="relative inline-flex items-center cursor-pointer">
-                 <input
-                   type="checkbox"
-                   className="sr-only peer"
-                   checked={plan.activo || false}
-                   onChange={async (e) => {
-                     const checked = e.target.checked;
-                     if (checked) {
-                       const ok = await DataService.setActivePlanificacion(plan.id, plan.studentId!);
-                       if (ok) {
-                         setPlan({ ...plan, activo: true });
-                         setNeedsRefresh(true);
-                         toast.success('Planificación activada');
-                       } else {
-                         toast.error('Error al activar planificación');
-                       }
-                     } else {
-                       const updated = await DataService.savePlanificacion({ ...plan, activo: false });
-                       if (updated) {
-                         setPlan({ ...plan, activo: false });
-                         setNeedsRefresh(true);
-                         toast.success('Planificación desactivada');
-                       } else {
-                         toast.error('Error al desactivar planificación');
-                       }
-                     }
-                   }}
-                 />
-                 <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-slate-600 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-               </label>
-               <div>
-                 <span className="text-sm font-medium">Planificación activa</span>
-                 <p className="text-xs text-slate-500">Las rutinas de esta planificación aparecerán al crear una sesión</p>
-               </div>
-             </div>
-           )}
+            </label>
+          )}
         </div>
-        
+
         {!readOnly && (
-          <div className="mt-4 flex justify-end">
+          <div className="mt-5 flex justify-end">
             <Button onClick={handleSaveHeader} disabled={isSavingHeader}>
-               {isSavingHeader ? <Loader2 className="animate-spin" /> : <Save size={18} />}
-               <span className="ml-2">{plan.id ? 'Actualizar Cabecera' : 'Guardar y Continuar'}</span>
+              {isSavingHeader ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+              {plan.id ? 'Actualizar cabecera' : 'Guardar y continuar'}
             </Button>
           </div>
         )}
@@ -343,81 +393,121 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
       {/* DAYS / ROUTINES MANAGER */}
       {plan.id && !editingDay && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-lg font-bold">Días de Entrenamiento</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight">
+              Días de entrenamiento
+            </h2>
             {!readOnly && plan.days.length > 0 && (
               <Button variant="secondary" size="sm" onClick={() => setReorderOpen(true)}>
-                <ListOrdered size={16} /> Modificar orden
+                <ListOrdered size={15} /> Modificar orden
               </Button>
             )}
           </div>
-          
+
           {plan.days.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
-              Aún no hay días configurados.
+            <div className="p-8 text-center text-sm text-[var(--text-secondary)] bg-[var(--surface)] rounded-xl border border-dashed border-[var(--border-strong)]">
+              Aún no hay días configurados en esta planificación.
             </div>
           ) : (
-            <div className="grid gap-3">
+            <div className="space-y-2.5">
               {plan.days.map((dayLine, i) => (
-                 <Card key={dayLine.id} className="p-4 flex justify-between items-center">
-                    <div>
-                      <h4 className="font-bold">Día {dayLine.orden || i + 1}: {dayLine.routine?.name || 'Sin nombre'}</h4>
-                      <p className="text-sm text-slate-500">{dayLine.routine?.exercises?.length || 0} ejercicios</p>
+                <Card key={dayLine.id} className="p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                      D{dayLine.orden || i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <h4 className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                        {dayLine.routine?.name || 'Sin nombre'}
+                      </h4>
+                      <p className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+                        {dayLine.routine?.exercises?.length || 0} ejercicios
+                      </p>
                     </div>
-                    {!readOnly && (
-                      <div className="flex gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => handleEditDay(dayLine)}>
-                          <Edit2 size={14} className="mr-1" /> Editar
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleDeleteDay(dayLine)} className="text-red-500 hover:text-red-700">
-                          <Trash2 size={14} />
-                        </Button>
-                      </div>
-                    )}
-                 </Card>
+                  </div>
+                  {!readOnly && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <IconButton
+                        onClick={() => handleDuplicateDay(dayLine)}
+                        disabled={duplicatingDayId === dayLine.id}
+                        className="hover:text-[var(--accent)]"
+                        aria-label="Duplicar día"
+                        title="Duplicar día"
+                      >
+                        {duplicatingDayId === dayLine.id ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <Copy size={15} />
+                        )}
+                      </IconButton>
+                      <Button variant="ghost" size="sm" onClick={() => handleEditDay(dayLine)}>
+                        <Edit2 size={14} /> Editar
+                      </Button>
+                      <IconButton
+                        onClick={() => handleDeleteDay(dayLine)}
+                        className="hover:text-[var(--danger)]"
+                        aria-label="Eliminar día"
+                      >
+                        <Trash2 size={16} />
+                      </IconButton>
+                    </div>
+                  )}
+                </Card>
               ))}
             </div>
           )}
 
           {!readOnly && (
             <Button variant="secondary" fullWidth className="border-dashed" onClick={handleAddNewDay}>
-              <Plus size={16} /> Añadir Día
+              <Plus size={16} /> Añadir día
             </Button>
           )}
         </div>
       )}
 
-      {/* DAY / ROUTINE EDITOR OVERLAY */}
+      {/* DAY / ROUTINE EDITOR */}
       {!readOnly && editingDay && (
-        <Card className="p-0 overflow-hidden border-blue-200 dark:border-blue-900 shadow-lg">
-          <div className="bg-slate-50 dark:bg-slate-800/50 p-4 border-b border-gray-100 dark:border-slate-800 flex justify-between items-center">
-             <h3 className="font-bold text-lg">Configurar {editingDay.name || 'Día'}</h3>
-             <Button variant="ghost" size="sm" onClick={() => setEditingDay(null)}>Cancelar</Button>
+        <Card className="p-0 overflow-hidden border-[var(--accent-border)]">
+          <div className="bg-[var(--surface-subtle)] px-5 py-3.5 border-b border-[var(--border)] flex justify-between items-center gap-3">
+            <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+              Configurar {editingDay.name || 'día'}
+            </h3>
+            <Button variant="ghost" size="sm" onClick={() => setEditingDay(null)}>
+              Cancelar
+            </Button>
           </div>
-          
-          <div className="p-6 space-y-6">
-            <Input
-              label="Nombre del Día"
-              value={editingDay.name}
-              onChange={e => setEditingDay({ ...editingDay, name: e.target.value })}
-              placeholder="Ej: Pierna Pesado"
-            />
-            
-            <Input
-              label="Descripción (Opcional)"
-              value={editingDay.description || ''}
-              onChange={e => setEditingDay({ ...editingDay, description: e.target.value })}
-              placeholder="Enfoque del día, notas generales..."
-            />
-            
-            <div className="space-y-4">
-              <h4 className="font-semibold">Ejercicios</h4>
+
+          <div className="p-5 sm:p-6 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                label="Nombre del día"
+                value={editingDay.name}
+                onChange={e => setEditingDay({ ...editingDay, name: e.target.value })}
+                placeholder="Ej: Pierna pesado"
+              />
+              <Input
+                label="Descripción (opcional)"
+                value={editingDay.description || ''}
+                onChange={e => setEditingDay({ ...editingDay, description: e.target.value })}
+                placeholder="Enfoque del día, notas generales..."
+              />
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-[0.07em] text-[var(--text-muted)]">
+                Ejercicios
+              </h4>
               {editingDay.exercises.map((ex, idx) => (
                 <div
                   key={idx}
                   draggable
                   onDragStart={(e) => { setDragIdx(idx); e.dataTransfer.effectAllowed = 'move'; }}
-                  onDragOver={(e) => { if (dragIdx !== null && dragIdx !== idx) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } }}
+                  onDragOver={(e) => {
+                    if (dragIdx !== null && dragIdx !== idx) {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                    }
+                  }}
                   onDrop={(e) => {
                     e.preventDefault();
                     if (dragIdx === null || dragIdx === idx) { setDragIdx(null); return; }
@@ -428,61 +518,72 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
                     setDragIdx(null);
                   }}
                   onDragEnd={() => setDragIdx(null)}
-                  className={`p-4 rounded-lg border grid gap-4 grid-cols-1 md:grid-cols-12 relative transition-shadow ${dragIdx === idx ? 'opacity-50 shadow-inner' : ''} ${dragIdx !== null && dragIdx !== idx ? 'cursor-grab' : ''} bg-slate-50 dark:bg-slate-900/30 border-slate-200 dark:border-slate-700`}
+                  className={`p-4 rounded-xl border grid gap-3.5 grid-cols-2 md:grid-cols-12 transition-opacity bg-[var(--surface-subtle)] border-[var(--border)] ${
+                    dragIdx === idx ? 'opacity-50' : ''
+                  }`}
                 >
-                   <div className="md:col-span-12 flex justify-between items-center">
-                     <div className="flex items-center gap-2">
-                       <GripVertical size={16} className="text-slate-400 cursor-grab" />
-                       <span className="font-bold text-slate-500">#{idx + 1}</span>
-                     </div>
-                     <IconButton onClick={() => removeExerciseLine(idx)} className="text-red-500 h-6 w-6 p-0 hover:bg-transparent">
-                       <Trash2 size={16} />
-                     </IconButton>
-                   </div>
-                   
-                   <div className="md:col-span-12">
-                      <div className="flex flex-col gap-1 w-full">
-                        <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Ejercicio</label>
-                        <button
-                          type="button"
-                          onClick={() => { setPickerTargetIdx(idx); setExercisePickerOpen(true); }}
-                          className="h-12 px-4 rounded-lg bg-gray-50 border border-gray-200 text-left text-slate-900 hover:border-blue-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-white dark:focus:border-blue-500 dark:focus:ring-blue-900 flex items-center gap-2"
-                        >
-                          <Search size={16} className="text-slate-400 flex-shrink-0" />
-                          <span className={ex.exerciseId ? '' : 'text-slate-400'}>
-                            {exercises.find(e => e.id === ex.exerciseId)?.name || 'Seleccionar ejercicio...'}
-                          </span>
-                        </button>
-                      </div>
-                   </div>
-                   
-                   <div className="md:col-span-3">
-                     <Input label="Series" type="number" value={ex.sets} onChange={e => updateExerciseLine(idx, 'sets', parseInt(e.target.value))} />
-                   </div>
-                   <div className="md:col-span-3">
-                     <Input label="Reps" value={ex.reps} onChange={e => updateExerciseLine(idx, 'reps', e.target.value)} placeholder="Ej: 8-12" />
-                   </div>
-                   <div className="md:col-span-3">
-                     <Input label="Descanso" value={ex.rest || ''} onChange={e => updateExerciseLine(idx, 'rest', e.target.value)} placeholder="Ej: 90s" />
-                   </div>
-                   <div className="md:col-span-3">
-                     <Input label="Cadencia" value={ex.cadence || ''} onChange={e => updateExerciseLine(idx, 'cadence', e.target.value)} placeholder="Ej: 2-0-1-0" />
-                   </div>
-                   <div className="md:col-span-12">
-                     <Input label="Observaciones (Opcional)" value={ex.observation || ''} onChange={e => updateExerciseLine(idx, 'observation', e.target.value)} />
-                   </div>
+                  <div className="col-span-2 md:col-span-12 flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <GripVertical size={15} className="text-[var(--text-muted)] cursor-grab" />
+                      <span className="font-mono text-xs font-bold text-[var(--text-muted)]">
+                        #{idx + 1}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeExerciseLine(idx)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] transition-colors cursor-pointer"
+                      aria-label={`Eliminar ejercicio ${idx + 1}`}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+
+                  <div className="col-span-2 md:col-span-12">
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em]">
+                        Ejercicio
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => { setPickerTargetIdx(idx); setExercisePickerOpen(true); }}
+                        className="h-11 px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-left text-sm text-[var(--text-primary)] hover:border-[var(--accent)] focus:outline-none focus:border-[var(--accent)] transition-colors flex items-center gap-2 cursor-pointer"
+                      >
+                        <Search size={15} className="text-[var(--text-muted)] shrink-0" />
+                        <span className={ex.exerciseId ? 'truncate' : 'text-[var(--text-muted)]'}>
+                          {exercises.find(e => e.id === ex.exerciseId)?.name || 'Seleccionar ejercicio...'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="col-span-1 md:col-span-3">
+                    <Input label="Series" type="number" value={ex.sets} onChange={e => updateExerciseLine(idx, 'sets', parseInt(e.target.value))} />
+                  </div>
+                  <div className="col-span-1 md:col-span-3">
+                    <Input label="Reps" value={ex.reps} onChange={e => updateExerciseLine(idx, 'reps', e.target.value)} placeholder="8-12" />
+                  </div>
+                  <div className="col-span-1 md:col-span-3">
+                    <Input label="Descanso" value={ex.rest || ''} onChange={e => updateExerciseLine(idx, 'rest', e.target.value)} placeholder="90s" />
+                  </div>
+                  <div className="col-span-1 md:col-span-3">
+                    <Input label="Cadencia" value={ex.cadence || ''} onChange={e => updateExerciseLine(idx, 'cadence', e.target.value)} placeholder="2-0-1-0" />
+                  </div>
+                  <div className="col-span-2 md:col-span-12">
+                    <Input label="Observaciones (opcional)" value={ex.observation || ''} onChange={e => updateExerciseLine(idx, 'observation', e.target.value)} />
+                  </div>
                 </div>
               ))}
-              
+
               <Button variant="secondary" onClick={addExerciseToDay} fullWidth className="border-dashed">
-                <Plus size={16} /> Añadir Ejercicio
+                <Plus size={16} /> Añadir ejercicio
               </Button>
             </div>
-            
-            <div className="flex justify-end pt-4">
-              <Button onClick={handleSaveDay} disabled={isSavingDay} variant="primary">
-                 {isSavingDay ? <Loader2 className="animate-spin mr-2" /> : <Save size={16} className="mr-2" />}
-                 Guardar Día en Plan
+
+            <div className="flex justify-end pt-3 border-t border-[var(--border)]">
+              <Button onClick={handleSaveDay} disabled={isSavingDay}>
+                {isSavingDay ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                Guardar día en plan
               </Button>
             </div>
           </div>
@@ -500,28 +601,30 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
           {[...plan.days].sort((a, b) => (a.orden || 0) - (b.orden || 0)).map((dayLine, idx) => (
             <div
               key={dayLine.id}
-              className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700"
+              className="flex items-center justify-between p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]"
             >
-              <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 flex items-center justify-center text-xs font-bold">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] font-mono flex items-center justify-center text-xs font-bold shrink-0">
                   {dayLine.orden || idx + 1}
                 </span>
-                <span className="font-medium">{dayLine.routine?.name || 'Sin nombre'}</span>
+                <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                  {dayLine.routine?.name || 'Sin nombre'}
+                </span>
               </div>
-              <div className="flex gap-1">
+              <div className="flex gap-1 shrink-0">
                 <IconButton
-                  size="sm"
                   disabled={idx === 0}
                   onClick={() => handleMoveDay(idx, -1)}
                   className="disabled:opacity-30"
+                  aria-label="Subir día"
                 >
                   <ArrowUp size={16} />
                 </IconButton>
                 <IconButton
-                  size="sm"
                   disabled={idx === plan.days.length - 1}
                   onClick={() => handleMoveDay(idx, 1)}
                   className="disabled:opacity-30"
+                  aria-label="Bajar día"
                 >
                   <ArrowDown size={16} />
                 </IconButton>
@@ -544,7 +647,6 @@ const PlanificacionBuilder: React.FC<PlanificacionBuilderProps> = ({ initialPlan
       />
 
       <ConfirmDialog {...deleteConfirm.getDialogProps()} />
-
     </div>
   );
 };

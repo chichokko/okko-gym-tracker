@@ -7,9 +7,11 @@ interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, className, onClick }) => (
-  <div 
-    onClick={onClick} 
-    className={`bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-100 dark:border-slate-800 p-4 transition-colors ${className || ''}`}
+  <div
+    onClick={onClick}
+    className={`bg-[var(--surface)] text-[var(--text-primary)] rounded-xl border border-[var(--border)] p-4 transition-colors duration-150 ${
+      onClick ? 'cursor-pointer hover:border-[var(--border-strong)]' : ''
+    } ${className || ''}`}
   >
     {children}
   </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Planificacion, User, UserRole } from '../../../types';
-import { Card, Button, PageHeader, EmptyState, LoadingOverlay, Badge, PaginationBar, FloatingActionButton, toast } from '../../ui';
-import { Plus, CalendarDays, Eye, Copy, Loader2 } from 'lucide-react';
+import { Card, Button, PageHeader, EmptyState, LoadingOverlay, PaginationBar, FloatingActionButton, toast } from '../../ui';
+import { Plus, CalendarDays, Eye, Copy, Loader2, ArrowUpRight } from 'lucide-react';
 import * as DataService from '../../../services/dataService';
 import PlanificacionBuilder from './PlanificacionBuilder';
 import { useSession } from '../../../context/SessionContext';
@@ -103,15 +103,17 @@ const PlanificacionManager: React.FC<PlanificacionManagerProps> = ({ user }) => 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       <PageHeader
         title="Planificación"
         subtitle={isStudent ? 'Planificaciones asignadas a ti' : 'Gestiona los macro y mesociclos de tus alumnos'}
-        action={!isStudent && (
-          <Button onClick={handleCreateNew} className="hidden md:inline-flex">
-            <Plus size={20} /> Crear Plan
-          </Button>
-        )}
+        action={
+          !isStudent && (
+            <Button onClick={handleCreateNew} className="hidden md:inline-flex">
+              <Plus size={18} /> Crear plan
+            </Button>
+          )
+        }
       />
 
       {planes.length === 0 ? (
@@ -120,46 +122,64 @@ const PlanificacionManager: React.FC<PlanificacionManagerProps> = ({ user }) => 
           message={isStudent ? 'No tienes planificaciones asignadas.' : 'No hay planificaciones creadas.'}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="space-y-3">
           {paginatedPlanes.map(plan => (
             <Card
               key={plan.id}
-              className="flex flex-col md:flex-row justify-between hover:border-blue-500 transition-colors cursor-pointer group"
-              onClick={() => isStudent ? handleViewPlan(plan) : handleEditPlan(plan)}
+              className="p-5 flex flex-col md:flex-row justify-between gap-4 hover:border-[var(--border-strong)] transition-colors cursor-pointer group"
+              onClick={() => (isStudent ? handleViewPlan(plan) : handleEditPlan(plan))}
             >
-              <div className="flex-1">
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex gap-2 items-center flex-wrap">
-                      <h3 className="font-bold text-xl">{plan.name}</h3>
-                      {plan.activo && <Badge color="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Activa</Badge>}
-                      {!plan.studentId && (
-                        <Badge color="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
-                          Plantilla
-                        </Badge>
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-display font-bold text-lg text-[var(--text-primary)] tracking-tight leading-tight truncate">
+                      {plan.name}
+                    </h3>
+                    {/* Zero-pill inline metadata */}
+                    <p className="text-xs text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-semibold text-[var(--text-secondary)]">{plan.type}</span>
+                      {plan.activo && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-[var(--success)]">Activa</span>
+                        </>
                       )}
-                    </div>
-                    <Badge variant="primary">{plan.type}</Badge>
+                      {!plan.studentId && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-[var(--accent)]">Plantilla</span>
+                        </>
+                      )}
+                    </p>
                   </div>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">
+                  <ArrowUpRight size={17} className="text-[var(--text-muted)] group-hover:text-[var(--accent)] shrink-0 md:hidden" />
+                </div>
+
+                <p className="text-sm text-[var(--text-secondary)] line-clamp-2">
                   {plan.description || 'Sin descripción'}
                 </p>
-                
-                <div className="flex gap-4 mt-4">
-                  <div className="text-sm">
-                    <span className="text-slate-400">Duración:</span> <span className="font-medium">{plan.duration || 'N/A'}</span>
-                  </div>
-                  <div className="text-sm">
-                    <span className="text-slate-400">Días de entreno:</span> <span className="font-medium">{plan.days?.length || 0}</span>
-                  </div>
+
+                <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-xs text-[var(--text-secondary)]">
+                  <span>
+                    Duración:{' '}
+                    <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                      {plan.duration || 'N/A'}
+                    </strong>
+                  </span>
+                  <span>
+                    Días de entreno:{' '}
+                    <strong className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                      {plan.days?.length || 0}
+                    </strong>
+                  </span>
                 </div>
               </div>
-              
-              <div className="mt-4 md:mt-0 md:ml-4 pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100 dark:border-slate-800 flex justify-end md:justify-center items-center gap-2 md:pl-4">
+
+              <div className="pt-3 md:pt-0 md:pl-5 border-t md:border-t-0 md:border-l border-[var(--border)] flex items-center justify-end gap-2 shrink-0">
                 {!isStudent && !plan.studentId && (
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-slate-500 hover:text-purple-600 whitespace-nowrap"
                     disabled={duplicatingId === plan.id}
                     aria-label={`Duplicar planificación ${plan.name}`}
                     title="Duplicar planificación"
@@ -168,20 +188,23 @@ const PlanificacionManager: React.FC<PlanificacionManagerProps> = ({ user }) => 
                       handleDuplicatePlan(plan);
                     }}
                   >
-                    {duplicatingId === plan.id
-                      ? <Loader2 size={16} className="animate-spin" />
-                      : <Copy size={16} />}
+                    {duplicatingId === plan.id ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Copy size={15} />
+                    )}
                     <span className="hidden sm:inline">
                       {duplicatingId === plan.id ? 'Duplicando...' : 'Duplicar'}
                     </span>
                   </Button>
                 )}
-                <div className="text-blue-500 font-medium text-sm flex items-center gap-1 group-hover:gap-2 transition-all">
-                  {isStudent ? 'Ver' : 'Editar'} <Eye size={16} />
-                </div>
+                <span className="inline-flex items-center gap-1.5 px-2 text-sm font-semibold text-[var(--accent)] whitespace-nowrap">
+                  {isStudent ? 'Ver' : 'Editar'} <Eye size={15} />
+                </span>
               </div>
             </Card>
           ))}
+
           <PaginationBar
             currentPage={currentPage}
             totalPages={totalPages}
@@ -196,7 +219,7 @@ const PlanificacionManager: React.FC<PlanificacionManagerProps> = ({ user }) => 
       {!isStudent && (
         <FloatingActionButton
           onClick={handleCreateNew}
-          icon={<Plus size={24} />}
+          icon={<Plus size={22} />}
           label="Crear plan"
         />
       )}

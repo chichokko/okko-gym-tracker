@@ -21,7 +21,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ user, onProfileUpdate
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState(user.email || '');
   const [password, setPassword] = useState('');
-  
+
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
@@ -86,7 +86,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ user, onProfileUpdate
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (email === user.email) return;
-    
+
     setIsSavingEmail(true);
     const { error } = await updateUserEmail(email);
     if (error) {
@@ -117,46 +117,38 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ user, onProfileUpdate
 
   return (
     <div className="space-y-6">
-      <Card className="p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg">
-            <UserIcon size={24} />
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] rounded-xl flex items-center justify-center shrink-0">
+            <UserIcon size={20} strokeWidth={1.9} />
           </div>
           <div>
-            <h2 className="text-lg font-bold">Datos Personales</h2>
-            <p className="text-sm text-slate-500">Actualiza tu nombre e imagen de perfil</p>
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight">
+              Datos personales
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">Actualiza tu nombre e imagen de perfil</p>
           </div>
         </div>
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="Nombre"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              required
-            />
-            <Input
-              label="Apellido"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              required
-            />
+            <Input label="Nombre" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            <Input label="Apellido" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
           </div>
-          
+
           {user.role === UserRole.COACH && (
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <div className="space-y-2 pt-1">
+              <label className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-[0.06em]">
                 Avatar / Logo
               </label>
               <div className="flex items-start gap-4">
                 {avatarPreview ? (
-                  <div className="relative w-20 h-20 rounded-full overflow-hidden border-2 border-slate-200 dark:border-slate-700 flex-shrink-0">
+                  <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-[var(--border)] shrink-0 bg-[var(--surface-subtle)]">
                     <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
                   </div>
                 ) : (
-                  <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0 border-2 border-dashed border-slate-300 dark:border-slate-600">
-                    <UserIcon size={24} className="text-slate-400" />
+                  <div className="w-20 h-20 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center shrink-0 border border-dashed border-[var(--border-strong)]">
+                    <UserIcon size={22} className="text-[var(--text-muted)]" />
                   </div>
                 )}
                 <div className="flex flex-col gap-2">
@@ -170,77 +162,76 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ user, onProfileUpdate
                   <Button
                     type="button"
                     variant="secondary"
+                    size="sm"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploadingAvatar}
                   >
-                    {isUploadingAvatar ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
+                    {isUploadingAvatar ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
                     {avatarPreview ? 'Cambiar imagen' : 'Seleccionar imagen'}
                   </Button>
                   {avatarPreview && (
-                    <Button type="button" variant="ghost" onClick={handleRemoveAvatar}>
-                      <Trash2 size={18} />
+                    <Button type="button" variant="ghost" size="sm" onClick={handleRemoveAvatar}>
+                      <Trash2 size={15} />
                       Eliminar imagen
                     </Button>
                   )}
                   {avatarFile && (
-                    <p className="text-xs text-slate-500 truncate max-w-48">{avatarFile.name}</p>
+                    <p className="text-xs text-[var(--text-muted)] truncate max-w-48">{avatarFile.name}</p>
                   )}
                 </div>
               </div>
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end pt-2">
             <Button type="submit" disabled={isSavingProfile}>
-              {isSavingProfile ? <Loader2 className="animate-spin" /> : <Save size={18} />}
-              <span className="ml-2">Guardar Perfil</span>
+              {isSavingProfile ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+              Guardar perfil
             </Button>
           </div>
         </form>
       </Card>
 
-      <Card className="p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-lg">
-            <Mail size={24} />
+      <Card className="p-5 sm:p-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-primary)] rounded-xl flex items-center justify-center shrink-0">
+            <Mail size={20} strokeWidth={1.9} />
           </div>
           <div>
-            <h2 className="text-lg font-bold">Correo Electrónico</h2>
-            <p className="text-sm text-slate-500">Cambia tu dirección de acceso</p>
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight">
+              Correo electrónico
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">Cambia tu dirección de acceso</p>
           </div>
         </div>
 
         <form onSubmit={handleSaveEmail} className="space-y-4">
-          <Input
-            label="Nuevo Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <Input label="Nuevo correo" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <div className="flex justify-end">
             <Button type="submit" disabled={isSavingEmail || email === user.email}>
-              {isSavingEmail ? <Loader2 className="animate-spin" /> : <Save size={18} />}
-              <span className="ml-2">Actualizar Email</span>
+              {isSavingEmail ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+              Actualizar correo
             </Button>
           </div>
         </form>
       </Card>
 
-      <Card className="p-6 border-red-200 dark:border-red-900/50">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg">
-            <Lock size={24} />
+      <Card className="p-5 sm:p-6 border-[var(--danger)]/25">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-10 h-10 bg-[var(--danger-soft)] border border-[var(--danger)]/20 text-[var(--danger)] rounded-xl flex items-center justify-center shrink-0">
+            <Lock size={20} strokeWidth={1.9} />
           </div>
           <div>
-            <h2 className="text-lg font-bold">Contraseña</h2>
-            <p className="text-sm text-slate-500">Establece una nueva contraseña</p>
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)] tracking-tight">
+              Contraseña
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">Establece una nueva contraseña de acceso</p>
           </div>
         </div>
 
         <form onSubmit={handleSavePassword} className="space-y-4">
           <Input
-            label="Nueva Contraseña"
+            label="Nueva contraseña"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -249,8 +240,8 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({ user, onProfileUpdate
           />
           <div className="flex justify-end">
             <Button type="submit" variant="danger" disabled={isSavingPassword || password.length < 6}>
-              {isSavingPassword ? <Loader2 className="animate-spin" /> : <Save size={18} />}
-              <span className="ml-2">Cambiar Contraseña</span>
+              {isSavingPassword ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+              Cambiar contraseña
             </Button>
           </div>
         </form>

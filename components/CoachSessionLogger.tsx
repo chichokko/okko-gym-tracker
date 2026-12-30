@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { ActiveSession, generateId } from './features/sessions/types';
 import { toast } from './ui';
 import * as DataService from '../services/dataService';
@@ -8,13 +10,21 @@ import SessionSetupWizard from './features/sessions/SessionSetupWizard';
 import SessionFocusView from './features/sessions/SessionFocusView';
 import { useGymData } from '../context/GymContext';
 import { useConfirm } from '../hooks/useConfirm';
-import { ConfirmDialog, PixelsOverlay } from './ui/animations';
+import { ConfirmDialog } from './ui/animations';
 import { useSessionStore } from '../store/useSessionStore';
 import OneRMCalculator from './features/OneRMCalculator';
+import { AppConfig } from '../types';
 
-const rmCalculator = <OneRMCalculator />;
+const VIEW_TRANSITION = {
+    duration: 0.2,
+    ease: [0.22, 1, 0.36, 1] as const,
+};
 
-const CoachSessionLogger: React.FC = () => {
+interface CoachSessionLoggerProps {
+    userConfig?: AppConfig;
+}
+
+const CoachSessionLogger: React.FC<CoachSessionLoggerProps> = ({ userConfig }) => {
     const { students, routines, exercises, isLoading: isGlobalLoading, refreshExercises } = useGymData();
     const sessionStore = useSessionStore();
     
@@ -24,9 +34,31 @@ const CoachSessionLogger: React.FC = () => {
     const [viewMode, setViewMode] = useState<'DASHBOARD' | 'SETUP' | 'FOCUS'>('DASHBOARD');
     const [focusedStudentId, setFocusedStudentId] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
-    const [showPixelsTransition, setShowPixelsTransition] = useState(false);
+    const [highlightedSessionId, setHighlightedSessionId] = useState<string | null>(null);
+    const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    const location = useLocation();
+    const navigate = useNavigate();
     const sessionConfirm = useConfirm();
+
+    useEffect(() => {
+        const state = location.state as { openSetup?: boolean; focusStudentId?: string } | null;
+        if (!state) return;
+        if (state.focusStudentId && sessionStore.activeSessions[state.focusStudentId]) {
+            setFocusedStudentId(state.focusStudentId);
+            setViewMode('FOCUS');
+            navigate(location.pathname, { replace: true, state: null });
+        } else if (state.openSetup) {
+            setViewMode('SETUP');
+            navigate(location.pathname, { replace: true, state: null });
+        }
+    }, [location.state, location.pathname, navigate, sessionStore.activeSessions]);
+
+    useEffect(() => {
+        return () => {
+            if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+        };
+    }, []);
 
     const handleStartSession = async (
         studentId: string,
@@ -34,7 +66,9 @@ const CoachSessionLogger: React.FC = () => {
         previousSession?: RecentSession
     ) => {
         try {
-            await refreshExercises();
+            // Refresh exercises in the background so starting a session has zero network delay
+            void refreshExercises();
+
             const student = students.find(s => s.id === studentId);
             const routine = routines.find(r => r.id === routineId);
             
@@ -92,8 +126,14 @@ const CoachSessionLogger: React.FC = () => {
             };
 
             sessionStore.startSession(studentId, newSession);
+            setHighlightedSessionId(newSession.internalId);
+            if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+            highlightTimerRef.current = setTimeout(() => {
+                setHighlightedSessionId(null);
+            }, 1400);
+
+            setViewMode('DASHBOARD');
             toast.success(`Sesión iniciada para ${student.name}`);
-            setShowPixelsTransition(true);
 
         } catch (error) {
             toast.error('Error al crear sesión');
@@ -122,6 +162,18 @@ const CoachSessionLogger: React.FC = () => {
         const session = activeSessionsList.find(s => s.internalId === sessionId);
         if (!session) return;
 
+        // If offline, queue straight into IndexedDB so the coach never loses the workout
+        if (!navigator.onLine) {
+            sessionStore.queueForSync(session);
+            sessionStore.finishSession(session.student.id);
+            toast.info(`Sin conexión: sesión de ${session.student.name} guardada localmente para sincronizar`);
+            if (focusedStudentId === session.student.id) {
+                setFocusedStudentId(null);
+                setViewMode('DASHBOARD');
+            }
+            return;
+        }
+
         setIsSaving(true);
         try {
             await DataService.saveSession({
@@ -141,8 +193,14 @@ const CoachSessionLogger: React.FC = () => {
                 setViewMode('DASHBOARD');
             }
         } catch (error) {
-            toast.error('Error al guardar sesión en la base de datos');
             console.error(error);
+            sessionStore.queueForSync(session);
+            sessionStore.finishSession(session.student.id);
+            toast.warning(`No se pudo conectar. Sesión de ${session.student.name} guardada en cola offline.`);
+            if (focusedStudentId === session.student.id) {
+                setFocusedStudentId(null);
+                setViewMode('DASHBOARD');
+            }
         } finally {
             setIsSaving(false);
         }
@@ -156,55 +214,71 @@ const CoachSessionLogger: React.FC = () => {
         }
     };
 
-    if (viewMode === 'SETUP') {
-        return (
-            <>
-                <SessionSetupWizard
-                    isLoading={isGlobalLoading}
-                    onBack={() => setViewMode('DASHBOARD')}
-                    onStart={handleStartSession}
-                />
-                {showPixelsTransition && (
-                    <PixelsOverlay onComplete={() => { setShowPixelsTransition(false); setViewMode('DASHBOARD'); }} />
-                )}
-                {rmCalculator}
-            </>
-        );
-    }
+    const activeFocusSession = viewMode === 'FOCUS' && focusedStudentId
+        ? sessionStore.activeSessions[focusedStudentId]
+        : null;
 
-    if (viewMode === 'FOCUS' && focusedStudentId) {
-        const session = sessionStore.activeSessions[focusedStudentId];
-        if (!session) {
-            setViewMode('DASHBOARD');
-            return null;
-        }
-
-        return (
-            <>
-                <SessionFocusView
-                    session={session}
-                    availableExercises={exercises}
-                    isLoading={isSaving}
-                    onBack={() => setViewMode('DASHBOARD')}
-                    onFinishSession={() => handleFinishSession(session.internalId)}
-                    onUpdateSession={(updater) => sessionStore.updateSession(focusedStudentId, updater)}
-                />
-                {rmCalculator}
-            </>
-        );
+    if (viewMode === 'FOCUS' && focusedStudentId && !activeFocusSession) {
+        setViewMode('DASHBOARD');
+        return null;
     }
 
     return (
         <>
-            <SessionDashboard
-                activeSessions={activeSessionsList}
-                isLoading={isGlobalLoading}
-                onStartNew={() => setViewMode('SETUP')}
-                onSelectSession={handleSelectSession}
-                onDiscardSession={handleDiscardSession}
-            />
+            <AnimatePresence mode="wait" initial={false}>
+                {viewMode === 'SETUP' ? (
+                    <motion.div
+                        key="setup"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={VIEW_TRANSITION}
+                    >
+                        <SessionSetupWizard
+                            isLoading={isGlobalLoading}
+                            onBack={() => setViewMode('DASHBOARD')}
+                            onStart={handleStartSession}
+                        />
+                    </motion.div>
+                ) : viewMode === 'FOCUS' && focusedStudentId && activeFocusSession ? (
+                    <motion.div
+                        key="focus"
+                        initial={{ opacity: 0, x: 16 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -12 }}
+                        transition={VIEW_TRANSITION}
+                        className="h-full"
+                    >
+                        <SessionFocusView
+                            session={activeFocusSession}
+                            availableExercises={exercises}
+                            isLoading={isSaving}
+                            onBack={() => setViewMode('DASHBOARD')}
+                            onFinishSession={() => handleFinishSession(activeFocusSession.internalId)}
+                            onUpdateSession={(updater) => sessionStore.updateSession(focusedStudentId, updater)}
+                        />
+                    </motion.div>
+                ) : (
+                    <motion.div
+                        key="dashboard"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={VIEW_TRANSITION}
+                    >
+                        <SessionDashboard
+                            activeSessions={activeSessionsList}
+                            isLoading={isGlobalLoading}
+                            highlightedSessionId={highlightedSessionId}
+                            onStartNew={() => setViewMode('SETUP')}
+                            onSelectSession={handleSelectSession}
+                            onDiscardSession={handleDiscardSession}
+                        />
+                    </motion.div>
+                )}
+            </AnimatePresence>
             <ConfirmDialog {...sessionConfirm.getDialogProps()} />
-            {rmCalculator}
+            <OneRMCalculator config={userConfig} />
         </>
     );
 };

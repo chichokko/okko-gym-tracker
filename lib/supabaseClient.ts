@@ -3,14 +3,25 @@ import { createClient } from '@supabase/supabase-js';
 
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const rawSupabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const hasSecretSupabaseKey = Boolean(rawSupabaseKey?.startsWith('sb_secret_'));
+const supabaseKey = hasSecretSupabaseKey ? '' : rawSupabaseKey;
 
-if (!supabaseUrl || !supabaseKey) {
-  console.error("Missing Supabase Environment Variables! Check your .env file or Cloudflare Pages configuration.");
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
+
+if (hasSecretSupabaseKey) {
+  console.error(
+    'Forbidden use of secret API key in browser: VITE_SUPABASE_ANON_KEY must use a publishable/anon key (sb_publishable_...), never a secret key (sb_secret_...).'
+  );
+} else if (!isSupabaseConfigured) {
+  console.warn(
+    'Missing Supabase environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY). Running with placeholder client until configured.'
+  );
 }
 
-// Initialize client with whatever we have - if vars are missing, this might still throw or act erroneously
-// inside Supabase logic, but at least we warned.
-// To be extra safe, we pass empty strings to avoid immediate crash if libs expect string, 
-// though functional methods like getSession will fail gracefully (or returning error) rather than crashing app startup.
-export const supabase = createClient(supabaseUrl || '', supabaseKey || '');
+// @supabase/supabase-js throws synchronously if URL or key is empty,
+// which crashes the app before rendering. Use valid placeholders when unset.
+export const supabase = createClient(
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseKey || 'placeholder-anon-key'
+);

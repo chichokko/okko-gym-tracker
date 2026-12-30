@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { signInWithEmail, signUpWithEmail } from '../../../services/authService';
 import { User } from '../../../types';
 import { Input, Button, Card } from '../../ui';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Loader2, MailCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Logo } from '../../layout/shared/Logo';
 
@@ -14,11 +14,11 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [isLoginView, setIsLoginView] = useState(true);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState('');
-  
+
   // Login State
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
+
   // Register State
   const [regFirstName, setRegFirstName] = useState('');
   const [regLastName, setRegLastName] = useState('');
@@ -53,7 +53,7 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (regPassword !== regConfirmPassword) {
-      setError("Las contraseñas no coinciden");
+      setError('Las contraseñas no coinciden');
       return;
     }
 
@@ -79,22 +79,29 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
   if (showConfirmation) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md text-center">
-          <div className="mb-6">
-            <Logo variant="horizontal" className="w-56 mx-auto" />
+      <div className="min-h-screen bg-[var(--canvas)] flex flex-col items-center justify-center p-4 transition-colors duration-200">
+        <div className="w-full max-w-md">
+          <div className="mb-8 text-center">
+            <Logo variant="horizontal" className="w-44 mx-auto" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Gym Tracker</h1>
-          <Card className="p-8 shadow-xl border-t-4 border-t-blue-500">
-            <h2 className="text-xl font-bold mb-4">Confirma tu correo</h2>
-            <p className="text-slate-500 dark:text-slate-400 mb-6">
-              Hemos enviado un enlace de confirmación a <strong>{confirmationEmail}</strong>.
-              Revisa tu bandeja de entrada y haz clic en el enlace para activar tu cuenta.
-            </p>
-            <p className="text-sm text-slate-400 mb-6">
+          <Card className="p-8 text-center space-y-5">
+            <div className="w-12 h-12 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center mx-auto">
+              <MailCheck size={24} strokeWidth={1.75} />
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+                Confirma tu correo
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Hemos enviado un enlace de confirmación a{' '}
+                <strong className="text-[var(--text-primary)] font-semibold">{confirmationEmail}</strong>.
+                Revisa tu bandeja de entrada para activar tu cuenta.
+              </p>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
               ¿No lo recibiste? Revisa la carpeta de spam o intenta registrarte de nuevo.
             </p>
-            <Button variant="ghost" onClick={() => setShowConfirmation(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setShowConfirmation(false)}>
               Volver al inicio de sesión
             </Button>
           </Card>
@@ -104,38 +111,66 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="mb-3">
-            <Logo variant="horizontal" className="w-56 mx-auto" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Gym Tracker</h1>
-          <p className="text-slate-500 dark:text-slate-400">
-            {isLoginView ? 'Ingresa tus credenciales para continuar' : 'Crea tu cuenta de alumno'}
+    <div className="min-h-screen bg-[var(--canvas)] flex flex-col items-center justify-center p-4 transition-colors duration-200">
+      <div className="w-full max-w-[420px]">
+        <div className="text-center mb-8">
+          <Logo variant="horizontal" className="w-44 mx-auto mb-5" />
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+            {isLoginView ? 'Acceso a Gym Tracker' : 'Crear cuenta de alumno'}
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+            {isLoginView
+              ? 'Registra sesiones, cargas y progreso con precisión.'
+              : 'Únete con tu correo y vincula el código de tu coach.'}
           </p>
         </div>
 
-        <Card className="p-8 shadow-xl border-t-4 border-t-slate-900 dark:border-t-blue-500 overflow-hidden relative">
+        {/* Mode segmented toggle */}
+        <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] mb-4">
+          <button
+            type="button"
+            onClick={() => { setIsLoginView(true); setError(null); }}
+            className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+              isLoginView
+                ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+            }`}
+          >
+            Iniciar sesión
+          </button>
+          <button
+            type="button"
+            onClick={() => { setIsLoginView(false); setError(null); }}
+            className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+              !isLoginView
+                ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+            }`}
+          >
+            Registrarse
+          </button>
+        </div>
+
+        <Card className="p-6 sm:p-7 overflow-hidden">
           <AnimatePresence mode="wait">
             {isLoginView ? (
               <motion.div
                 key="login"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.2 }}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
-                <form onSubmit={handleLoginSubmit} className="space-y-5">
+                <form onSubmit={handleLoginSubmit} className="space-y-4">
                   {error && (
-                    <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 rounded-lg flex items-center gap-3 text-red-600 dark:text-red-400 text-sm">
-                      <AlertCircle size={18} className="flex-shrink-0" />
+                    <div className="p-3 bg-[var(--danger-soft)] border border-[var(--danger)]/25 rounded-lg flex items-start gap-2.5 text-[var(--danger)] text-sm">
+                      <AlertCircle size={17} className="shrink-0 mt-0.5" />
                       <span>{error}</span>
                     </div>
                   )}
 
                   <Input
-                    label="Email"
+                    label="Correo electrónico"
                     type="email"
                     placeholder="ejemplo@okko.app"
                     value={email}
@@ -153,23 +188,25 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                     autoComplete="current-password"
                   />
 
-                  <Button fullWidth disabled={loading} className="mt-6">
-                    {loading ? <Loader2 className="animate-spin" /> : 'Iniciar Sesión'}
-                  </Button>
+                  <div className="pt-2">
+                    <Button type="submit" fullWidth disabled={loading}>
+                      {loading ? <Loader2 size={18} className="animate-spin" /> : 'Entrar'}
+                    </Button>
+                  </div>
                 </form>
               </motion.div>
             ) : (
               <motion.div
                 key="register"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.2 }}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
               >
                 <form onSubmit={handleRegisterSubmit} className="space-y-4">
                   {error && (
-                    <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 rounded-lg flex items-center gap-3 text-red-600 dark:text-red-400 text-sm">
-                      <AlertCircle size={18} className="flex-shrink-0" />
+                    <div className="p-3 bg-[var(--danger-soft)] border border-[var(--danger)]/25 rounded-lg flex items-start gap-2.5 text-[var(--danger)] text-sm">
+                      <AlertCircle size={17} className="shrink-0 mt-0.5" />
                       <span>{error}</span>
                     </div>
                   )}
@@ -178,34 +215,31 @@ const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                     <Input label="Nombre" value={regFirstName} onChange={e => setRegFirstName(e.target.value)} required />
                     <Input label="Apellido" value={regLastName} onChange={e => setRegLastName(e.target.value)} required />
                   </div>
-                  
-                  <Input label="Email" type="email" value={regEmail} onChange={e => setRegEmail(e.target.value)} required />
-                  
+
+                  <Input label="Correo electrónico" type="email" value={regEmail} onChange={e => setRegEmail(e.target.value)} required />
+
                   <div className="grid grid-cols-2 gap-3">
                     <Input label="Contraseña" type="password" value={regPassword} onChange={e => setRegPassword(e.target.value)} required minLength={6} />
                     <Input label="Confirmar" type="password" value={regConfirmPassword} onChange={e => setRegConfirmPassword(e.target.value)} required minLength={6} />
                   </div>
 
-                  <Input label="Código de Entrenador (Opcional)" value={regCoachCode} onChange={e => setRegCoachCode(e.target.value)} placeholder="Ej: COACH-XYZ" />
+                  <Input
+                    label="Código de entrenador (opcional)"
+                    value={regCoachCode}
+                    onChange={e => setRegCoachCode(e.target.value)}
+                    placeholder="COACH-XYZ"
+                  />
 
-                  <Button fullWidth disabled={loading} className="mt-6">
-                    {loading ? <Loader2 className="animate-spin" /> : 'Registrarse como Alumno'}
-                  </Button>
+                  <div className="pt-2">
+                    <Button type="submit" fullWidth disabled={loading}>
+                      {loading ? <Loader2 size={18} className="animate-spin" /> : 'Crear cuenta'}
+                    </Button>
+                  </div>
                 </form>
               </motion.div>
             )}
           </AnimatePresence>
         </Card>
-
-        <div className="text-center mt-6">
-          <button 
-            type="button" 
-            onClick={() => { setIsLoginView(!isLoginView); setError(null); }}
-            className="text-sm text-blue-600 dark:text-blue-400 hover:underline font-medium"
-          >
-            {isLoginView ? '¿Eres alumno nuevo? Regístrate aquí' : '¿Ya tienes cuenta? Inicia sesión'}
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -18,10 +18,13 @@ const idbStorage: StateStorage = {
 
 interface SessionState {
   activeSessions: Record<string, ActiveSession>;
+  pendingSyncQueue: ActiveSession[];
   startSession: (studentId: string, session: ActiveSession) => void;
   updateSession: (studentId: string, updater: (s: ActiveSession) => ActiveSession) => void;
   finishSession: (studentId: string) => ActiveSession | null;
   cancelSession: (studentId: string) => void;
+  queueForSync: (session: ActiveSession) => void;
+  removeFromSyncQueue: (internalId: string) => void;
   clearAll: () => void;
 }
 
@@ -29,11 +32,12 @@ export const useSessionStore = create<SessionState>()(
   persist(
     (set, get) => ({
       activeSessions: {},
-      
+      pendingSyncQueue: [],
+
       startSession: (studentId, session) => set((state) => ({
         activeSessions: { ...state.activeSessions, [studentId]: session }
       })),
-      
+
       updateSession: (studentId, updater) => set((state) => {
         const existing = state.activeSessions[studentId];
         if (!existing) return state;
@@ -44,7 +48,7 @@ export const useSessionStore = create<SessionState>()(
           }
         };
       }),
-      
+
       finishSession: (studentId) => {
         const session = get().activeSessions[studentId];
         if (session) {
@@ -57,7 +61,7 @@ export const useSessionStore = create<SessionState>()(
         }
         return null;
       },
-      
+
       cancelSession: (studentId) => {
         set((state) => {
           const copy = { ...state.activeSessions };
@@ -65,8 +69,18 @@ export const useSessionStore = create<SessionState>()(
           return { activeSessions: copy };
         });
       },
-      
-      clearAll: () => set({ activeSessions: {} })
+
+      queueForSync: (session) => set((state) => {
+        const exists = state.pendingSyncQueue.some(s => s.internalId === session.internalId);
+        if (exists) return state;
+        return { pendingSyncQueue: [...state.pendingSyncQueue, session] };
+      }),
+
+      removeFromSyncQueue: (internalId) => set((state) => ({
+        pendingSyncQueue: state.pendingSyncQueue.filter(s => s.internalId !== internalId)
+      })),
+
+      clearAll: () => set({ activeSessions: {}, pendingSyncQueue: [] })
     }),
     {
       name: 'okko-sessions-storage',

@@ -4,9 +4,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F8FAFC" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="OKKO" />
   <title>OKKO | Gym Tracker</title>
   <link rel="icon" id="favicon" href="/okko_square.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/okko_square.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>
     (function () {
       var favicon = document.getElementById('favicon');
@@ -20,7 +25,9 @@
       updateFavicon();
     })();
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
   <style>
     body {
       -webkit-tap-highlight-color: transparent;
@@ -53,7 +60,7 @@
   <link rel="stylesheet" href="/index.css">
 </head>
 
-<body class="bg-gray-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+<body class="bg-[var(--canvas)] text-[var(--text-primary)] antialiased transition-colors duration-150">
   <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

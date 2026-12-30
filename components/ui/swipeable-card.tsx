@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, useMotionValue, useTransform, useSpring } from 'motion/react';
+import { motion, useMotionValue, useTransform } from 'motion/react';
 
 export interface SwipeAction {
   label: string;
@@ -22,7 +22,6 @@ export const SwipeableCard: React.FC<SwipeableCardProps> = ({
   threshold = 100,
 }) => {
   const x = useMotionValue(0);
-  const springX = useSpring(x, { stiffness: 300, damping: 30 });
 
   const leftOpacity = useTransform(x, [0, -threshold], [0, 1]);
   const rightOpacity = useTransform(x, [0, threshold], [0, 1]);
@@ -52,11 +51,12 @@ export const SwipeableCard: React.FC<SwipeableCardProps> = ({
         </motion.div>
       )}
       <motion.div
-        className="relative z-10"
+        className="relative z-10 will-change-transform"
         drag="x"
         dragSnapToOrigin
-        dragElastic={0.5}
-        style={{ x: springX }}
+        dragElastic={0.4}
+        dragTransition={{ bounceStiffness: 420, bounceDamping: 36 }}
+        style={{ x }}
         whileTap={{ cursor: 'grabbing' }}
         onDragEnd={(_, info) => {
           const offset = info.offset.x;

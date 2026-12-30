@@ -92,16 +92,28 @@ export const ModernSelect: React.FC<ModernSelectProps> = ({
                         type="button"
                         onClick={() => handleSelect(option.value)}
                         className={
-                            isDrawer
-                                ? `w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-colors text-left ${isSelected ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`
-                                : `w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors ${isSelected ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'text-slate-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800'}`
+                                isDrawer
+                                    ? `w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-colors text-left cursor-pointer ${
+                                          isSelected
+                                              ? 'bg-[var(--accent-soft)]'
+                                              : 'hover:bg-[var(--surface-subtle)]'
+                                      }`
+                                    : `w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                                          isSelected
+                                              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                              : 'text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                                      }`
                         }
                     >
                         {option.leading}
-                        <span className={`flex-1 truncate ${isDrawer ? 'text-sm font-medium' : ''} ${isSelected && !isDrawer ? 'text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-slate-200'}`}>
+                        <span
+                            className={`flex-1 truncate ${isDrawer ? 'text-sm font-medium' : ''} ${
+                                isSelected ? 'text-[var(--accent)] font-semibold' : 'text-[var(--text-primary)]'
+                            }`}
+                        >
                             {option.label}
                         </span>
-                        {isSelected && <Check size={isDrawer ? 18 : 16} className="text-blue-600 flex-shrink-0" />}
+                        {isSelected && <Check size={isDrawer ? 18 : 16} className="text-[var(--accent)] shrink-0" />}
                     </button>
                 );
             })}
@@ -115,13 +127,17 @@ export const ModernSelect: React.FC<ModernSelectProps> = ({
                 ref={triggerRef}
                 type="button"
                 onClick={() => (isOpen ? close() : openMenu())}
-                className={`h-12 w-full px-4 rounded-lg bg-gray-50 border border-gray-200 text-left flex items-center gap-3 transition-all outline-none dark:bg-slate-800 dark:border-slate-700 ${isOpen ? 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900' : 'hover:border-blue-400'} ${className || ''}`}
+                className={`h-11 w-full px-3.5 rounded-lg bg-[var(--surface)] border text-left flex items-center gap-3 transition-all duration-150 outline-none cursor-pointer ${
+                    isOpen
+                        ? 'border-[var(--accent)] ring-2 ring-[var(--accent-soft)]'
+                        : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                } ${className || ''}`}
             >
                 {selected?.leading}
-                <span className={`flex-1 truncate text-sm ${selected ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>
+                <span className={`flex-1 truncate text-sm font-medium ${selected ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}`}>
                     {selected?.label || placeholder || 'Seleccionar...'}
                 </span>
-                <ChevronDown size={16} className={`text-slate-400 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown size={16} className={`text-[var(--text-muted)] shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {/* Mobile: bottom sheet */}
@@ -136,7 +152,7 @@ export const ModernSelect: React.FC<ModernSelectProps> = ({
                 <div
                     ref={menuRef}
                     style={{ position: 'fixed', top: position.top, left: position.left, zIndex: 100, width: position.width }}
-                    className="bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-gray-200 dark:border-slate-700 py-1 animate-in fade-in zoom-in-95 duration-150"
+                    className="bg-[var(--surface)] rounded-xl shadow-xl shadow-black/10 border border-[var(--border)] py-1"
                 >
                     {optionList(false)}
                 </div>,
