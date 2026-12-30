@@ -133,3 +133,16 @@ thead th {
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+
+@keyframes okko-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-progress-slide {
+  animation: okko-progress-slide 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}

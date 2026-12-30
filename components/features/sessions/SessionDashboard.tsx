@@ -10,6 +10,7 @@ const PAGE_SIZE = 6;
 interface SessionDashboardProps {
   activeSessions: ActiveSession[];
   isLoading: boolean;
+  loadProgress?: number;
   highlightedSessionId?: string | null;
   onStartNew: () => void;
   onSelectSession: (sessionId: string) => void;
@@ -19,6 +20,7 @@ interface SessionDashboardProps {
 const SessionDashboard: React.FC<SessionDashboardProps> = ({
   activeSessions,
   isLoading,
+  loadProgress,
   highlightedSessionId,
   onStartNew,
   onSelectSession,
@@ -35,7 +37,7 @@ const SessionDashboard: React.FC<SessionDashboardProps> = ({
   } = usePagination<ActiveSession>(activeSessions, PAGE_SIZE);
 
   if (isLoading) {
-    return <LoadingOverlay message="Cargando sesiones..." />;
+    return <LoadingOverlay message="Cargando sesiones..." progress={loadProgress} variant="circle" />;
   }
 
   return (

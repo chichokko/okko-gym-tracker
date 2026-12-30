@@ -110,6 +110,7 @@ const StudentDashboard: React.FC<{ user: User }> = ({ user }) => {
 
   const [sessions, setSessions] = useState<DataService.CompletedSession[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [planInfo, setPlanInfo] = useState<PlanScoreInfo | null>(null);
   const [coachName, setCoachName] = useState<string | null>(null);
@@ -200,11 +201,20 @@ const StudentDashboard: React.FC<{ user: User }> = ({ user }) => {
 
   const loadData = async () => {
     setLoading(true);
+    setLoadProgress(10);
+    let completed = 0;
+    const total = 4;
+    const track = <T,>(promise: Promise<T>) =>
+      promise.finally(() => {
+        completed += 1;
+        setLoadProgress(Math.round((completed / total) * 100));
+      });
+
     const [data, planDetail, allExercises, coach] = await Promise.all([
-      DataService.getCompletedSessions(user.id),
-      DataService.getStudentPlanDetail(user.id),
-      DataService.getExercises(),
-      DataService.getStudentCoachName(user.id)
+      track(DataService.getCompletedSessions(user.id)),
+      track(DataService.getStudentPlanDetail(user.id)),
+      track(DataService.getExercises()),
+      track(DataService.getStudentCoachName(user.id))
     ]);
     setSessions(data);
     setStats(processStats(data));
@@ -326,7 +336,7 @@ const StudentDashboard: React.FC<{ user: User }> = ({ user }) => {
     }
   };
 
-  if (loading) return <LoadingOverlay message="Cargando tu progreso..." />;
+  if (loading) return <LoadingOverlay message="Cargando tu progreso..." progress={loadProgress} variant="circle" />;
 
   if (sessions.length === 0) {
     return (

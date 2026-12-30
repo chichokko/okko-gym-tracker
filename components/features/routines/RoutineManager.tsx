@@ -10,7 +10,7 @@ import { usePagination } from '../../../hooks/usePagination';
 const PAGE_SIZE = 6;
 
 const RoutineManager: React.FC = () => {
-  const { routines, exercises, isLoading, refreshRoutines } = useGymData();
+  const { routines, exercises, isLoading, loadProgress, refreshRoutines } = useGymData();
   const [isSaving, setIsSaving] = useState(false);
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
 
@@ -68,7 +68,7 @@ const RoutineManager: React.FC = () => {
     setEditingRoutine({ ...editingRoutine, exercises: newExercises });
   };
 
-  if (isLoading && routines.length === 0) return <LoadingOverlay message="Cargando rutinas..." />;
+  if (isLoading && routines.length === 0) return <LoadingOverlay message="Cargando rutinas..." progress={loadProgress} variant="circle" />;
 
   if (editingRoutine) {
     return (

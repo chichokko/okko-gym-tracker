@@ -25,7 +25,7 @@ interface CoachSessionLoggerProps {
 }
 
 const CoachSessionLogger: React.FC<CoachSessionLoggerProps> = ({ userConfig }) => {
-    const { students, routines, exercises, isLoading: isGlobalLoading, refreshExercises } = useGymData();
+    const { students, routines, exercises, isLoading: isGlobalLoading, loadProgress, refreshExercises } = useGymData();
     const sessionStore = useSessionStore();
     
     // Convert store object to array for UI
@@ -269,6 +269,7 @@ const CoachSessionLogger: React.FC<CoachSessionLoggerProps> = ({ userConfig }) =
                         <SessionDashboard
                             activeSessions={activeSessionsList}
                             isLoading={isGlobalLoading}
+                            loadProgress={loadProgress}
                             highlightedSessionId={highlightedSessionId}
                             onStartNew={() => setViewMode('SETUP')}
                             onSelectSession={handleSelectSession}

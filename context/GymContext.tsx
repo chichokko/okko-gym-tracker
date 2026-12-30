@@ -8,6 +8,7 @@ interface GymContextType {
     routines: Routine[];
     exercises: Exercise[];
     isLoading: boolean;
+    loadProgress: number;
     refreshData: () => Promise<void>;
     refreshStudents: () => Promise<void>;
     refreshRoutines: () => Promise<void>;
@@ -29,6 +30,7 @@ export const GymProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const [routines, setRoutines] = useState<Routine[]>([]);
     const [exercises, setExercises] = useState<Exercise[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadProgress, setLoadProgress] = useState(0);
 
     const refreshStudents = useCallback(async () => {
         try {
@@ -62,16 +64,24 @@ export const GymProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const refreshData = useCallback(async () => {
         setIsLoading(true);
+        setLoadProgress(10);
+        let completed = 0;
+        const total = 3;
+        const bump = () => {
+            completed += 1;
+            setLoadProgress(Math.round((completed / total) * 100));
+        };
         try {
             await Promise.all([
-                refreshStudents(),
-                refreshRoutines(),
-                refreshExercises()
+                refreshStudents().finally(bump),
+                refreshRoutines().finally(bump),
+                refreshExercises().finally(bump)
             ]);
         } catch (error) {
             console.error('Error refreshing global data:', error);
             toast.error('Error cargando datos iniciales');
         } finally {
+            setLoadProgress(100);
             setIsLoading(false);
         }
     }, [refreshStudents, refreshRoutines, refreshExercises]);
@@ -86,11 +96,12 @@ export const GymProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         routines,
         exercises,
         isLoading,
+        loadProgress,
         refreshData,
         refreshStudents,
         refreshRoutines,
         refreshExercises
-    }), [students, routines, exercises, isLoading, refreshData, refreshStudents, refreshRoutines, refreshExercises]);
+    }), [students, routines, exercises, isLoading, loadProgress, refreshData, refreshStudents, refreshRoutines, refreshExercises]);
 
     return (
         <GymContext.Provider value={contextValue}>

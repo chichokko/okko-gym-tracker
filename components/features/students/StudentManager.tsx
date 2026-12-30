@@ -9,7 +9,7 @@ import { usePagination } from '../../../hooks/usePagination';
 const PAGE_SIZE = 10;
 
 const StudentManager: React.FC = () => {
-  const { students, refreshStudents, isLoading } = useGymData();
+  const { students, refreshStudents, isLoading, loadProgress } = useGymData();
   const [showForm, setShowForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [newUser, setNewUser] = useState({ firstName: '', lastName: '', email: '' });
@@ -77,7 +77,7 @@ const StudentManager: React.FC = () => {
     }
   ];
 
-  if (isLoading && students.length === 0) return <LoadingOverlay message="Cargando alumnos..." />;
+  if (isLoading && students.length === 0) return <LoadingOverlay message="Cargando alumnos..." progress={loadProgress} variant="circle" />;
 
   return (
     <div className="space-y-6">

@@ -13,7 +13,7 @@ import { MUSCLE_GROUPS, ACCESSORIES } from '../../../constants/exercise';
 const PAGE_SIZE = 10;
 
 const ExerciseManager: React.FC = () => {
-  const { exercises, isLoading, refreshExercises, refreshRoutines } = useGymData();
+  const { exercises, isLoading, loadProgress, refreshExercises, refreshRoutines } = useGymData();
   const [searchTerm, setSearchTerm] = useState('');
 
   const [isEditing, setIsEditing] = useState(false);
@@ -82,7 +82,7 @@ const ExerciseManager: React.FC = () => {
     setCurrentExercise({ name: '', muscleGroup: 'Otro' });
   };
 
-  if (isLoading && exercises.length === 0) return <LoadingOverlay message="Cargando ejercicios..." />;
+  if (isLoading && exercises.length === 0) return <LoadingOverlay message="Cargando ejercicios..." progress={loadProgress} variant="circle" />;
 
   return (
     <div className="space-y-6 pb-8">

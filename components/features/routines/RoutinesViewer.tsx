@@ -12,10 +12,10 @@ const PAGE_SIZE = 6;
  * Displays the same card layout as RoutineManager but without CRUD functionality
  */
 const RoutinesViewer: React.FC = () => {
-    const { routines, exercises, isLoading } = useGymData();
+    const { routines, exercises, isLoading, loadProgress } = useGymData();
     const [selectedRoutine, setSelectedRoutine] = useState<Routine | null>(null);
 
-    if (isLoading && routines.length === 0) return <LoadingOverlay message="Cargando rutinas..." />;
+    if (isLoading && routines.length === 0) return <LoadingOverlay message="Cargando rutinas..." progress={loadProgress} variant="circle" />;
 
     const {
         paginatedData: paginatedRoutines,

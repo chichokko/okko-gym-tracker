@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 interface FloatingActionButtonProps {
   onClick: () => void;
@@ -24,15 +25,18 @@ export const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
       'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] shadow-sm',
   };
 
-  return (
+  const button = (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`fixed bottom-24 right-5 lg:bottom-6 lg:right-6 z-40 h-13 w-13 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] cursor-pointer ${variants[variant]} ${hideOnDesktop ? 'md:hidden' : ''} ${className}`}
+      className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom)+1rem)] right-5 lg:bottom-8 lg:right-8 z-40 h-13 w-13 rounded-xl flex items-center justify-center transition-[background-color,border-color,transform] duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] cursor-pointer ${variants[variant]} ${hideOnDesktop ? 'md:hidden' : ''} ${className}`}
     >
       {icon}
     </button>
   );
+
+  if (typeof document === 'undefined') return null;
+  return createPortal(button, document.body);
 };

@@ -17,13 +17,12 @@ import SessionHistory from './components/features/sessions/SessionHistory';
 import SettingsView from './components/features/settings/SettingsView';
 import PlanificacionManager from './components/features/planning/PlanificacionManager';
 import UpdatePassword from './components/features/auth/UpdatePassword';
-import { Toaster } from './components/ui';
+import { Toaster, LoadingOverlay } from './components/ui';
 import { ClipWipeOverlay } from './components/ui/animations';
 import { AppConfig, User, UserRole } from './types';
 import { signOut } from './services/authService';
 import { supabase } from './lib/supabaseClient';
 import { applyAccentTheme, getSavedAccentConfig, persistAccentConfig } from './utils/theme';
-import { Loader2 } from 'lucide-react';
 
 // Inner component to handle routing logic
 const AppContent: React.FC = () => {
@@ -189,7 +188,7 @@ const AppContent: React.FC = () => {
   if (session && loadingProfile) {
     return (
       <div className="min-h-screen bg-[var(--canvas)] flex items-center justify-center">
-        <Loader2 className="animate-spin text-[var(--accent)]" size={28} />
+        <LoadingOverlay message="Cargando perfil..." variant="bar" />
       </div>
     );
   }
